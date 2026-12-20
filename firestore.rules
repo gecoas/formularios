@@ -1,0 +1,151 @@
+rules_version = '2';
+
+// Reglas de Firestore de COAS · Formularios.
+// Colecciones propias: coas_forms, coas_responses, coas_admins, coas_admin_tokens.
+// No tocan las colecciones de ninguna otra app.
+//
+// OJO al publicar: si este proyecto Firebase se comparte con otras apps
+// NO sustituyas todas las reglas por este
+// archivo: pega los bloques `match /coas_...` y las funciones dentro del
+// `match /databases/{database}/documents` que ya exista, para no borrar
+// las reglas de las demás apps. Si el proyecto es solo de COAS, publica
+// este archivo tal cual.
+//
+// Acceso:
+// - Público (sin login): leer formularios ABIERTOS y crear respuestas en
+//   formularios abiertos. Nada más: las respuestas no se pueden leer,
+//   ni sobrescribir (así se evitan duplicados), ni borrar.
+// - Administrador de colegio: registro en coas_admins
+//   (<correo>__<schoolId>, role 'admin'). Solo sus formularios/respuestas.
+// - Administrador general: role 'superadmin' en coas_admins (un registro
+//   por colegio). Ve los tres colegios y gestiona administradores.
+// - Resultados compartidos: correo en el campo sharedWith de un formulario
+//   → solo lectura de las respuestas de ESE formulario (ver y CSV).
+//
+// Arranque del administrador general: el correo de la lista
+// bootstrapEmails() puede crear sus propios registros superadmin al entrar
+// (la app lo hace sola). Mantén esa lista en sincronía con la variable de
+// entorno NEXT_PUBLIC_SUPERADMIN_EMAILS.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null && request.auth.token.email != null;
+    }
+    function email() {
+      return request.auth.token.email.lower();
+    }
+    // Correo(s) del administrador general para el arranque automático.
+    // Debe coincidir con NEXT_PUBLIC_SUPERADMIN_EMAILS.
+    function bootstrapEmails() {
+      return ['gbailly@alcaste-lasfuentes.com'];
+    }
+    function isBootstrap() {
+      return signedIn() && email() in bootstrapEmails();
+    }
+    function adminRecord(schoolId) {
+      return get(/databases/$(database)/documents/coas_admins/$(email() + '__' + schoolId));
+    }
+    function hasRecord(schoolId) {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/coas_admins/$(email() + '__' + schoolId));
+    }
+    // Administrador de ese colegio (o general con registro en ese colegio).
+    function isAdminOf(schoolId) {
+      return hasRecord(schoolId) &&
+        adminRecord(schoolId).data.role in ['admin', 'superadmin'];
+    }
+    function isSuperFor(schoolId) {
+      return isBootstrap() ||
+        (hasRecord(schoolId) && adminRecord(schoolId).data.role == 'superadmin');
+    }
+    // Administrador general: arranque o registro superadmin en algún colegio.
+    // Si se añade un colegio nuevo en lib/schools.ts, añádelo también aquí.
+    function isSuper() {
+      return isBootstrap() ||
+        isSuperFor('ayalde-munabe') ||
+        isSuperFor('erain-eskibel') ||
+        isSuperFor('alcaste-las-fuentes');
+    }
+    function formData(formId) {
+      return get(/databases/$(database)/documents/coas_forms/$(formId)).data;
+    }
+    function sharedViewer(data) {
+      return signedIn() && 'sharedWith' in data && email() in data.sharedWith;
+    }
+
+    // Administradores: un registro por correo y colegio.
+    match /coas_admins/{docId} {
+      // Cada uno puede leer sus propios registros; el general, todos.
+      allow get, list: if signedIn() &&
+        (resource.data.email == email() || isSuper());
+      // Alta/edición: el general, o el arranque creando sus propios registros.
+      allow create, update: if
+        (isSuper() || (isBootstrap() && request.resource.data.email == email())) &&
+        request.resource.data.email is string &&
+        request.resource.data.schoolId is string &&
+        request.resource.data.role in ['admin', 'superadmin'];
+      allow delete: if isSuper();
+    }
+
+    // Formularios.
+    match /coas_forms/{formId} {
+      // Público: solo abiertos. Panel: administrador de su colegio, general,
+      // o correo con resultados compartidos de este formulario.
+      allow get, list: if resource.data.status == 'open' ||
+        isAdminOf(resource.data.schoolId) ||
+        isSuper() ||
+        sharedViewer(resource.data);
+      allow create: if signedIn() &&
+        (isAdminOf(request.resource.data.schoolId) || isSuper()) &&
+        request.resource.data.status in ['open', 'closed'] &&
+        (!('sharedWith' in request.resource.data) || request.resource.data.sharedWith is list);
+      // Editar (incluye compartir resultados): solo su administrador o el
+      // general. El colegio solo lo puede cambiar el general.
+      allow update: if (isAdminOf(resource.data.schoolId) || isSuper()) &&
+        (request.resource.data.schoolId == resource.data.schoolId || isSuper()) &&
+        (!('sharedWith' in request.resource.data) || request.resource.data.sharedWith is list);
+      allow delete: if isAdminOf(resource.data.schoolId) || isSuper();
+    }
+
+    // Respuestas de las familias.
+    match /coas_responses/{responseId} {
+      // Leer: administrador de su colegio, general, o correo con los
+      // resultados de ese formulario compartidos (solo lectura).
+      allow get, list: if isAdminOf(resource.data.schoolId) ||
+        isSuper() ||
+        sharedViewer(formData(resource.data.formId));
+      // Crear en público: solo si el formulario existe, está abierto y el
+      // colegio de la respuesta coincide con el del formulario. El id de la
+      // respuesta es determinista (mismo hijo/familia → mismo id) y no hay
+      // permiso de actualización, así que un duplicado se rechaza.
+      allow create: if
+        exists(/databases/$(database)/documents/coas_forms/$(request.resource.data.formId)) &&
+        formData(request.resource.data.formId).status == 'open' &&
+        request.resource.data.schoolId == formData(request.resource.data.formId).schoolId;
+      allow update: if false;
+      // Borrar: solo su administrador o el general (nunca el solo-lectura).
+      allow delete: if isAdminOf(resource.data.schoolId) || isSuper();
+    }
+
+    // Tokens push de los administradores (con su correo y colegio).
+    match /coas_admin_tokens/{token} {
+      allow get, list: if isSuper();
+      allow create, update: if signedIn() &&
+        request.resource.data.email == email() &&
+        (request.resource.data.schoolId == 'all'
+          ? isSuper()
+          : isAdminOf(request.resource.data.schoolId));
+      allow delete: if isSuper() ||
+        (signedIn() && resource.data.email == email());
+    }
+
+    // Todo lo demás, denegado. (Si el proyecto se comparte con otras apps,
+    // este bloque final debe ser el de siempre y los match de COAS van
+    // junto a los de las demás apps, no en su lugar.)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

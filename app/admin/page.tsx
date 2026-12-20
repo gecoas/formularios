@@ -1,0 +1,498 @@
+'use client';
+import { useEffect, useMemo, useState } from 'react';
+import { CoasForm, Question, QuestionType, uid } from '../../lib/types';
+import { listForms, listSharedForms, saveForm, deleteForm, listResponses } from '../../lib/store';
+import { pushPermission, enableAdminPush, listenForegroundPush, clearAppBadge } from '../../lib/push';
+import { useAuth } from '../../lib/auth';
+import { SCHOOLS, getSchool } from '../../lib/schools';
+import AdminGate from '../../components/AdminGate';
+import RichTextEditor from '../../components/RichTextEditor';
+import SchoolLogo from '../../components/SchoolLogo';
+
+const QUESTION_TYPES: { value: QuestionType; label: string }[] = [
+  { value: 'text', label: 'Texto corto' },
+  { value: 'textarea', label: 'Texto largo' },
+  { value: 'number', label: 'Número' },
+  { value: 'yesno', label: 'Sí / No' },
+  { value: 'radio', label: 'Una opción' },
+  { value: 'checkbox', label: 'Varias opciones' },
+  { value: 'select', label: 'Desplegable' },
+];
+
+export default function AdminPage() {
+  return (
+    <AdminGate>
+      <AdminHome />
+    </AdminGate>
+  );
+}
+
+function AdminHome() {
+  const { status, profile, signOut } = useAuth();
+  const isSuper = status === 'superadmin';
+  const isSharedOnly = status === 'shared';
+  const mySchool = getSchool(profile?.schoolId);
+
+  const [forms, setForms] = useState<CoasForm[]>([]);
+  const [sharedForms, setSharedForms] = useState<CoasForm[]>([]);
+  const [counts, setCounts] = useState<Record<string, { total: number; si: number; no: number }>>({});
+  const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState<CoasForm | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [copied, setCopied] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [schoolFilter, setSchoolFilter] = useState<string>('all');
+  const [pushState, setPushState] = useState<'unknown' | 'off' | 'on' | 'working' | 'unsupported'>('unknown');
+  const [pushMsg, setPushMsg] = useState('');
+
+  function emptyForm(): CoasForm {
+    return {
+      id: uid(),
+      schoolId: isSuper ? (schoolFilter !== 'all' ? schoolFilter : SCHOOLS[0].id) : profile?.schoolId || SCHOOLS[0].id,
+      title: '',
+      kind: 'hijos',
+      headerImage: '',
+      descriptionHtml: '',
+      questions: [],
+      status: 'open',
+      createdAt: Date.now(),
+      planDate: '',
+      planPlace: '',
+      createdBy: profile?.email,
+      sharedWith: [],
+    };
+  }
+
+  async function refresh() {
+    setLoading(true);
+    setLoadError('');
+    try {
+      // Administrador: solo su colegio. General: todos. Solo-lectura: ninguno propio.
+      const list = isSharedOnly ? [] : await listForms(isSuper ? undefined : profile?.schoolId);
+      setForms(list);
+      // Resultados compartidos conmigo (de otros colegios; el general ya los ve todos)
+      let shared: CoasForm[] = [];
+      if (profile?.email && !isSuper) {
+        shared = await listSharedForms(profile.email);
+        if (!isSharedOnly) shared = shared.filter((f) => f.schoolId !== profile?.schoolId);
+      }
+      setSharedForms(shared);
+      const c: Record<string, { total: number; si: number; no: number }> = {};
+      for (const f of [...list, ...shared]) {
+        const res = await listResponses(f.id);
+        c[f.id] = { total: res.length, si: res.filter((r) => r.attends === 'si').length, no: res.filter((r) => r.attends === 'no').length };
+      }
+      setCounts(c);
+    } catch (e: any) {
+      console.error(e);
+      setLoadError('No se pudieron cargar los datos: ' + (e?.message || 'error de conexión') + '. Revisa las reglas y los índices de Firestore.');
+    }
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    if (status === 'admin' || status === 'superadmin' || status === 'shared') refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, profile?.email, profile?.schoolId]);
+
+  // Al entrar el administrador: limpia la insignia y prepara notificaciones
+  useEffect(() => {
+    if (isSharedOnly) return;
+    clearAppBadge();
+    const perm = pushPermission();
+    if (perm === 'granted') setPushState('on');
+    else if (perm === 'unsupported') setPushState('unsupported');
+    else setPushState('off');
+    const stop = listenForegroundPush(() => { refresh(); });
+    return stop;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSharedOnly]);
+
+  const visibleForms = useMemo(() => {
+    const list = isSuper && schoolFilter !== 'all' ? forms.filter((f) => f.schoolId === schoolFilter) : forms;
+    return [...list].sort((a, b) => {
+      const sa = a.status === 'open' ? 0 : 1;
+      const sb = b.status === 'open' ? 0 : 1;
+      return sa - sb || b.createdAt - a.createdAt;
+    });
+  }, [forms, isSuper, schoolFilter]);
+
+  const totalResp = useMemo(() => visibleForms.reduce((a, f) => a + (counts[f.id]?.total || 0), 0), [visibleForms, counts]);
+  const totalSi = useMemo(() => visibleForms.reduce((a, f) => a + (counts[f.id]?.si || 0), 0), [visibleForms, counts]);
+
+  function handleImageFile(file: File | undefined) {
+    if (!file || !editing) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const max = 1200;
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        setEditing({ ...editing, headerImage: canvas.toDataURL('image/jpeg', 0.82) });
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function addQuestion() {
+    if (!editing) return;
+    const q: Question = { id: uid(), label: '', type: 'text', required: false, options: ['Opción 1', 'Opción 2'] };
+    setEditing({ ...editing, questions: [...editing.questions, q] });
+  }
+  function updateQuestion(id: string, patch: Partial<Question>) {
+    if (!editing) return;
+    setEditing({ ...editing, questions: editing.questions.map((q) => (q.id === id ? { ...q, ...patch } : q)) });
+  }
+  function removeQuestion(id: string) {
+    if (!editing) return;
+    setEditing({ ...editing, questions: editing.questions.filter((q) => q.id !== id) });
+  }
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editing) return;
+    if (!editing.title.trim()) { alert('Pon un título al formulario.'); return; }
+    setSaving(true);
+    try {
+      await saveForm({ ...editing, title: editing.title.trim() });
+      setEditing(null);
+      await refresh();
+    } catch (err: any) {
+      alert('No se pudo guardar: ' + (err?.message || 'error de conexión'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDuplicate(f: CoasForm) {
+    // La copia no hereda los correos con resultados compartidos.
+    const copy: CoasForm = { ...f, id: uid(), title: f.title + ' (copia)', createdAt: Date.now(), status: 'open', sharedWith: [], createdBy: profile?.email };
+    await saveForm(copy);
+    await refresh();
+  }
+  async function toggleStatus(f: CoasForm) {
+    await saveForm({ ...f, status: f.status === 'open' ? 'closed' : 'open' });
+    await refresh();
+  }
+  async function handleDelete(f: CoasForm) {
+    if (!confirm(`¿Borrar “${f.title}” y todas sus respuestas?`)) return;
+    await deleteForm(f.id);
+    await refresh();
+  }
+
+  function copyLink(id: string) {
+    const url = `${window.location.origin}/f/${id}`;
+    navigator.clipboard.writeText(url).then(() => { setCopied(id); setTimeout(() => setCopied(''), 2000); });
+  }
+
+  const headerSchool = isSuper ? getSchool(schoolFilter !== 'all' ? schoolFilter : undefined) : mySchool;
+  const accent = headerSchool?.accent || '#932040';
+
+  if (editing) {
+    const editSchool = getSchool(editing.schoolId);
+    const editAccent = editSchool?.accent || '#932040';
+    return (
+      <main style={{ maxWidth: 820, margin: '0 auto', padding: 20 }}>
+        <button className="btn btn-ghost" onClick={() => setEditing(null)}>← Volver</button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 14 }}>
+          <SchoolLogo school={editSchool} height={44} />
+          <h1 style={{ fontSize: 26, margin: 0 }}>{forms.some((f) => f.id === editing.id) ? 'Editar formulario' : 'Nuevo formulario'}</h1>
+        </div>
+
+        <div style={{ display: 'grid', gap: 14, margin: '18px 0' }}>
+          <div>
+            <label className="label">Colegio</label>
+            {isSuper ? (
+              <select className="field" value={editing.schoolId} onChange={(e) => setEditing({ ...editing, schoolId: e.target.value })} style={{ maxWidth: 340 }}>
+                {SCHOOLS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            ) : (
+              <p style={{ margin: 0, fontSize: 15 }}>{mySchool?.name} <span style={{ color: '#78716c' }}>(tus formularios son siempre de tu colegio)</span></p>
+            )}
+            <p style={{ fontSize: 13, color: '#64748b', margin: '6px 0 0' }}>
+              El formulario llevará el logo y el color de {editSchool?.name || 'su colegio'}, y solo su administrador verá las respuestas.
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: 8 }} role="tablist" aria-label="Tipo de formulario">
+            {(['hijos', 'familias'] as const).map((k) => {
+              const active = (editing.kind || 'hijos') === k;
+              return (
+                <button key={k} type="button" role="tab" aria-selected={active} onClick={() => setEditing({ ...editing, kind: k })}
+                  style={{ flex: 1, border: active ? `2px solid ${editAccent}` : '1px solid #d1d5db', background: active ? editSchool?.accentSoft || '#f9e9ee' : '#fff', borderRadius: 12, padding: '12px 10px', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
+                  {k === 'hijos' ? '👦 Para hijos' : '👨‍👩‍👧 Para familias'}
+                </button>
+              );
+            })}
+          </div>
+          <p style={{ fontSize: 13, color: '#64748b', margin: 0 }}>
+            {(editing.kind || 'hijos') === 'hijos'
+              ? 'Campos fijos: nombre, apellidos, curso, ¿se apunta?, observaciones (+ autorización si la activas).'
+              : 'Campos fijos: solo nombre de la familia. Después añade las preguntas que quieras.'}
+          </p>
+        </div>
+
+        <form onSubmit={handleSave} style={{ display: 'grid', gap: 18 }}>
+          <div className="card" style={{ padding: 20, display: 'grid', gap: 14 }}>
+            <div>
+              <label className="label">Título *</label>
+              <input className="field" value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} placeholder="Ej. Excursión de fin de curso — 5º EP" />
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div>
+                <label className="label">Fecha / día de la actividad</label>
+                <input className="field" value={editing.planDate || ''} onChange={(e) => setEditing({ ...editing, planDate: e.target.value })} placeholder="Ej. Viernes 20 de junio, 9:00–17:00" />
+              </div>
+              <div>
+                <label className="label">Lugar</label>
+                <input className="field" value={editing.planPlace || ''} onChange={(e) => setEditing({ ...editing, planPlace: e.target.value })} placeholder="Ej. Parque del Ebro" />
+              </div>
+            </div>
+            <div>
+              <label className="label">Imagen de cabecera</label>
+              {editing.headerImage && <img src={editing.headerImage} alt="" style={{ width: '100%', maxHeight: 220, objectFit: 'cover', borderRadius: 12, marginBottom: 10 }} />}
+              <input type="file" accept="image/*" onChange={(e) => handleImageFile(e.target.files?.[0])} />
+              <div style={{ fontSize: 13, color: '#64748b', marginTop: 6 }}>O pega una URL de imagen:</div>
+              <input className="field" style={{ marginTop: 6 }} value={editing.headerImage.startsWith('data:') ? '' : editing.headerImage} onChange={(e) => setEditing({ ...editing, headerImage: e.target.value })} placeholder="https://…" />
+              {editing.headerImage && <button type="button" className="btn btn-ghost" style={{ marginTop: 8 }} onClick={() => setEditing({ ...editing, headerImage: '' })}>Quitar imagen</button>}
+            </div>
+            <div>
+              <label className="label">Información para las familias (editable con estilos)</label>
+              <RichTextEditor value={editing.descriptionHtml} onChange={(html) => setEditing({ ...editing, descriptionHtml: html })} />
+              <p style={{ fontSize: 13, color: '#64748b' }}>Aquí va lo que verán las familias en la pantalla de bienvenida: día, hora, lugar, qué llevar, precio, etc. Puedes poner negrita, colores, listas y enlaces.</p>
+            </div>
+            <div>
+              <label className="label">Autorización (opcional)</label>
+              <textarea className="field" rows={3} value={editing.authText || ''} onChange={(e) => setEditing({ ...editing, authText: e.target.value })} placeholder="Ej. Autorizo a mi hijo a participar en la excursión de fin de curso y a ser trasladado en autobús." />
+              {editing.authText?.trim() && (
+                <div style={{ marginTop: 10 }}>
+                  <label className="label">Tipo de autorización</label>
+                  <div style={{ display: 'grid', gap: 8 }}>
+                    <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', border: '1px solid #e2e8f0', borderRadius: 12, padding: '11px 12px', cursor: 'pointer', background: (editing.authType || 'simple') === 'simple' ? '#fdf2f5' : '#fff' }}>
+                      <input type="radio" checked={(editing.authType || 'simple') === 'simple'} onChange={() => setEditing({ ...editing, authType: 'simple' })} style={{ marginTop: 3 }} />
+                      <span><strong>Sencilla</strong><br /><span style={{ fontSize: 13, color: '#64748b' }}>Solo casilla de aceptación. Para actividades habituales.</span></span>
+                    </label>
+                    <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', border: '1px solid #e2e8f0', borderRadius: 12, padding: '11px 12px', cursor: 'pointer', background: editing.authType === 'full' ? '#fdf2f5' : '#fff' }}>
+                      <input type="radio" checked={editing.authType === 'full'} onChange={() => setEditing({ ...editing, authType: 'full' })} style={{ marginTop: 3 }} />
+                      <span><strong>Completa</strong><br /><span style={{ fontSize: 13, color: '#64748b' }}>Pide nombre y DNI del padre, madre o tutor que autoriza, más cláusula de protección de datos. Para autorizaciones más serias (excursiones, viajes).</span></span>
+                    </label>
+                  </div>
+                </div>
+              )}
+              <p style={{ fontSize: 13, color: '#64748b' }}>Si lo rellenas, la familia deberá aceptar esta autorización para poder enviar el formulario. Déjalo vacío si la actividad no necesita autorización.</p>
+            </div>
+          </div>
+
+          <div className="card" style={{ padding: 20 }}>
+            <h2 style={{ marginTop: 0, fontSize: 18 }}>Preguntas</h2>
+            <p style={{ color: '#64748b', fontSize: 14, marginTop: 0 }}>
+              {(editing.kind || 'hijos') === 'hijos'
+                ? 'Todos los formularios de hijos ya incluyen: nombre, apellidos, curso, ¿se apunta? y observaciones. Aquí añade las preguntas extra que necesites.'
+                : 'Los formularios de familias ya incluyen el nombre de la familia. Aquí añade las preguntas que necesites.'}
+            </p>
+            {editing.questions.map((q, i) => (
+              <div key={q.id} style={{ border: '1px solid #e2e8f0', borderRadius: 12, padding: 14, marginBottom: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <strong>Pregunta {i + 1}</strong>
+                  <button type="button" className="btn btn-danger" style={{ padding: '6px 12px', fontSize: 13 }} onClick={() => removeQuestion(q.id)}>Eliminar</button>
+                </div>
+                <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
+                  <input className="field" value={q.label} onChange={(e) => updateQuestion(q.id, { label: e.target.value })} placeholder="Ej. ¿Necesita transporte? ¿Alergias?" />
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <select className="field" style={{ maxWidth: 220 }} value={q.type} onChange={(e) => updateQuestion(q.id, { type: e.target.value as QuestionType })}>
+                      {QUESTION_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                    </select>
+                    <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 14 }}>
+                      <input type="checkbox" checked={q.required} onChange={(e) => updateQuestion(q.id, { required: e.target.checked })} /> Obligatoria
+                    </label>
+                  </div>
+                  {(q.type === 'radio' || q.type === 'checkbox' || q.type === 'select') && (
+                    <div>
+                      <div className="label">Opciones</div>
+                      {q.options.map((opt, oi) => (
+                        <div key={oi} style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
+                          <input className="field" value={opt} onChange={(e) => {
+                            const next = [...q.options]; next[oi] = e.target.value; updateQuestion(q.id, { options: next });
+                          }} />
+                          <button type="button" className="btn btn-ghost" onClick={() => updateQuestion(q.id, { options: q.options.filter((_, j) => j !== oi) })}>✕</button>
+                        </div>
+                      ))}
+                      <button type="button" className="btn btn-ghost" onClick={() => updateQuestion(q.id, { options: [...q.options, `Opción ${q.options.length + 1}`] })}>+ Añadir opción</button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+            <button type="button" className="btn btn-ghost" onClick={addQuestion}>+ Añadir pregunta</button>
+          </div>
+
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button className="btn" type="submit" disabled={saving} style={{ background: editAccent, color: '#fff' }}>{saving ? 'Guardando…' : 'Guardar formulario'}</button>
+            <button type="button" className="btn btn-ghost" onClick={() => setEditing(null)}>Cancelar</button>
+          </div>
+        </form>
+      </main>
+    );
+  }
+
+  const formCard = (f: CoasForm, readOnly: boolean) => {
+    const c = counts[f.id] || { total: 0, si: 0, no: 0 };
+    const school = getSchool(f.schoolId);
+    return (
+      <article key={f.id} className="card" style={{ overflow: 'hidden' }}>
+        {f.headerImage && <img src={f.headerImage} alt="" style={{ width: '100%', maxHeight: 120, objectFit: 'cover', display: 'block' }} />}
+        <div style={{ padding: '14px 18px 12px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
+            <h2 style={{ margin: 0, fontSize: 18 }}>{f.title}</h2>
+            <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+              <span className="badge" style={{ background: '#eef2ff', color: '#4338ca' }}>{(f.kind || 'hijos') === 'hijos' ? '👦 Hijos' : '👨‍👩‍👧 Familias'}</span>
+              <span className={`badge ${f.status === 'open' ? 'badge-open' : 'badge-closed'}`}>{f.status === 'open' ? 'Abierto' : 'Cerrado'}</span>
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
+            <SchoolLogo school={school} height={26} maxWidth={140} />
+            {(f.planDate || f.planPlace) && (
+              <span style={{ color: '#64748b', fontSize: 13 }}>{f.planDate}{f.planDate && f.planPlace ? ' · ' : ''}{f.planPlace}</span>
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+            <span className="stat"><strong>{c.total}</strong> respuestas</span>
+            {(f.kind || 'hijos') === 'hijos' && <span className="stat stat-ok"><strong>{c.si}</strong> se apuntan</span>}
+            {(f.kind || 'hijos') === 'hijos' && <span className="stat stat-ko"><strong>{c.no}</strong> no se apuntan</span>}
+            {!readOnly && (f.sharedWith?.length || 0) > 0 && (
+              <span className="stat">🔗 resultados compartidos con {f.sharedWith!.length}</span>
+            )}
+          </div>
+        </div>
+        <div className="actions-bar">
+          <a href={`/admin/${f.id}`} className="btn btn-xs" style={{ textDecoration: 'none', background: school?.accent || '#932040', color: '#fff' }}>Ver respuestas</a>
+          {!readOnly && (
+            <>
+              <a href={`/f/${f.id}`} target="_blank" rel="noreferrer" className="btn btn-ghost btn-xs" style={{ textDecoration: 'none' }} title="Abrir la vista que ven las familias">Vista familias ↗</a>
+              <button className="btn btn-ghost btn-xs" onClick={() => copyLink(f.id)} title="Copiar el enlace público del formulario">{copied === f.id ? '¡Copiado!' : 'Copiar enlace'}</button>
+              <span className="actions-sep" />
+              <button className="btn btn-ghost btn-xs" onClick={() => setEditing(f)}>Editar</button>
+              <button className="btn btn-ghost btn-xs" onClick={() => handleDuplicate(f)}>Duplicar</button>
+              <button className="btn btn-ghost btn-xs" onClick={() => toggleStatus(f)}>{f.status === 'open' ? 'Cerrar' : 'Reabrir'}</button>
+              <button className="btn btn-danger btn-xs" onClick={() => handleDelete(f)}>Borrar</button>
+            </>
+          )}
+          {readOnly && <span style={{ fontSize: 13, color: '#78716c' }}>Solo lectura: puedes ver las respuestas y exportar el CSV.</span>}
+        </div>
+      </article>
+    );
+  };
+
+  return (
+    <main style={{ maxWidth: 960, margin: '0 auto', padding: 20 }}>
+      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <SchoolLogo school={headerSchool} height={40} maxWidth={200} />
+            <h1 style={{ margin: 0, fontSize: 20 }}>COAS · Formularios</h1>
+          </div>
+          <p style={{ color: '#64748b', margin: '8px 0 0', fontSize: 14 }}>
+            {isSuper
+              ? 'Administrador general: ves los formularios de los tres colegios.'
+              : isSharedOnly
+                ? 'Tienes acceso de solo lectura a los resultados que te han compartido.'
+                : `Administras los formularios de ${mySchool?.name || 'tu colegio'}: solo ves los de tu colegio.`}
+            <br />
+            <span style={{ color: '#94a3b8' }}>{profile?.email}</span>
+          </p>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {!isSharedOnly && pushState === 'off' && profile && (
+            <button className="btn btn-ghost" onClick={async () => {
+              setPushState('working'); setPushMsg('');
+              try {
+                await enableAdminPush(profile);
+                setPushState('on');
+                setPushMsg('Notificaciones activadas: te avisaremos por cada respuesta de tu colegio. ✓');
+              } catch (e: any) {
+                setPushState('off');
+                setPushMsg(e?.message || 'No se pudieron activar.');
+              }
+            }}>🔔 Activar notificaciones</button>
+          )}
+          {!isSharedOnly && pushState === 'on' && (
+            <span className="btn btn-ghost" style={{ cursor: 'default' }} title="Recibirás un aviso en este dispositivo por cada familia que rellene un formulario de tu colegio">🔔 Activadas</span>
+          )}
+          {!isSharedOnly && pushState === 'working' && <span style={{ alignSelf: 'center', color: '#64748b', fontSize: 14 }}>Activando…</span>}
+          {isSuper && <a href="/admin/admins" className="btn btn-ghost" style={{ textDecoration: 'none' }}>👥 Administradores</a>}
+          {!isSharedOnly && (
+            <button className="btn" onClick={() => setEditing(emptyForm())} style={{ background: accent, color: '#fff' }}>+ Nuevo formulario</button>
+          )}
+          <button className="btn btn-ghost" onClick={() => signOut()}>Salir</button>
+        </div>
+      </header>
+      {pushMsg && <p style={{ fontSize: 13, color: pushState === 'on' ? '#0f766e' : '#b91c1c', margin: '8px 0 0' }}>{pushMsg}</p>}
+
+      {isSuper && (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '18px 0 0' }}>
+          <button className="btn btn-sm" onClick={() => setSchoolFilter('all')}
+            style={{ background: schoolFilter === 'all' ? '#1c1917' : '#fff', color: schoolFilter === 'all' ? '#fff' : '#1c1917', border: '1px solid #d6d3d1' }}>
+            Todos los colegios
+          </button>
+          {SCHOOLS.map((s) => (
+            <button key={s.id} className="btn btn-sm" onClick={() => setSchoolFilter(s.id)}
+              style={{ background: schoolFilter === s.id ? s.accent : '#fff', color: schoolFilter === s.id ? '#fff' : s.accent, border: `1px solid ${s.accent}` }}>
+              {s.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {!isSharedOnly && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 12, margin: '20px 0' }}>
+          <div className="card" style={{ padding: 16 }}><div style={{ fontSize: 28, fontWeight: 800 }}>{visibleForms.length}</div><div style={{ color: '#64748b', fontSize: 14 }}>Formularios{isSuper && schoolFilter !== 'all' ? ` de ${getSchool(schoolFilter)?.name}` : ''}</div></div>
+          <div className="card" style={{ padding: 16 }}><div style={{ fontSize: 28, fontWeight: 800 }}>{totalResp}</div><div style={{ color: '#64748b', fontSize: 14 }}>Respuestas totales</div></div>
+          <div className="card" style={{ padding: 16 }}><div style={{ fontSize: 28, fontWeight: 800, color: accent }}>{totalSi}</div><div style={{ color: '#64748b', fontSize: 14 }}>Apuntados en total</div></div>
+        </div>
+      )}
+
+      {loading ? <p>Cargando…</p> : loadError ? (
+        <div className="card" style={{ padding: 20, background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b' }}>⚠️ {loadError}</div>
+      ) : (
+        <>
+          {!isSharedOnly && (
+            visibleForms.length === 0 ? (
+              <div className="card" style={{ padding: 32, textAlign: 'center' }}>
+                <div style={{ fontSize: 40 }}>📋</div>
+                <h2>Aún no hay formularios{isSuper && schoolFilter !== 'all' ? ` de ${getSchool(schoolFilter)?.name}` : ''}</h2>
+                <p style={{ color: '#64748b' }}>Crea el primero y comparte su enlace con las familias.</p>
+                <button className="btn" onClick={() => setEditing(emptyForm())} style={{ background: accent, color: '#fff' }}>+ Crear primer formulario</button>
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gap: 16 }}>{visibleForms.map((f) => formCard(f, false))}</div>
+            )
+          )}
+
+          {sharedForms.length > 0 && (
+            <section style={{ marginTop: isSharedOnly ? 20 : 36 }}>
+              <h2 style={{ fontSize: 20, margin: '0 0 4px' }}>🔗 Resultados compartidos conmigo</h2>
+              <p style={{ color: '#64748b', fontSize: 14, margin: '0 0 14px' }}>
+                Formularios cuyos resultados te han compartido en solo lectura: puedes ver las respuestas y exportar el CSV, sin editar el formulario ni borrar respuestas.
+              </p>
+              <div style={{ display: 'grid', gap: 16 }}>{sharedForms.map((f) => formCard(f, true))}</div>
+            </section>
+          )}
+
+          {isSharedOnly && sharedForms.length === 0 && (
+            <div className="card" style={{ padding: 32, textAlign: 'center', marginTop: 20 }}>
+              <div style={{ fontSize: 40 }}>🔗</div>
+              <h2>Aún no te han compartido resultados</h2>
+              <p style={{ color: '#64748b' }}>Cuando el administrador de un colegio comparta contigo los resultados de un formulario, aparecerán aquí.</p>
+            </div>
+          )}
+        </>
+      )}
+    </main>
+  );
+}

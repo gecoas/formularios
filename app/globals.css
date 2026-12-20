@@ -1,0 +1,45 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #f8f7f5; color: #1c1917; }
+a { color: #932040; }
+input, textarea, select { font: inherit; }
+.btn { border: 0; border-radius: 999px; padding: 11px 18px; font-weight: 700; cursor: pointer; font-size: 15px; }
+.btn-primary { background: #932040; color: #fff; }
+.btn-primary:disabled { opacity: .55; cursor: not-allowed; }
+.btn-ghost { background: #fff; border: 1px solid #d6d3d1; color: #1c1917; }
+.btn-danger { background: #fee2e2; color: #b91c1c; }
+.card { background: #fff; border-radius: 16px; border: 1px solid #e7e5e4; box-shadow: 0 1px 4px rgba(0,0,0,.05); }
+/* Botón de formulario en la portada pública */
+.plan-btn { display: block; background: #fff; border: 2px solid #932040; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 0 rgba(0,0,0,.12), 0 12px 24px rgba(0,0,0,.08); transition: transform .1s ease, box-shadow .1s ease; }
+.plan-btn:hover { transform: translateY(-1px); }
+.plan-btn:active { transform: translateY(3px); }
+.field { width: 100%; border: 1px solid #d6d3d1; border-radius: 12px; padding: 12px 14px; font-size: 16px; background: #fff; }
+.field:focus { outline: 2px solid #932040; border-color: #932040; }
+.label { font-weight: 700; font-size: 14px; margin-bottom: 6px; display: block; }
+.badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; }
+.badge-open { background: #dcfce7; color: #166534; }
+.badge-closed { background: #fee2e2; color: #991b1b; }
+.btn-sm { padding: 7px 13px; font-size: 13px; }
+.btn-xs { padding: 5px 11px; font-size: 12px; border-radius: 10px; }
+.actions-bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 10px 18px; border-top: 1px solid #f5f5f4; background: #fafaf9; border-radius: 0 0 16px 16px; }
+.actions-sep { width: 1px; align-self: stretch; background: #e7e5e4; margin: 3px 4px; }
+.stat { font-size: 13px; color: #57534e; background: #f5f5f4; border-radius: 999px; padding: 4px 10px; }
+.stat strong { color: #1c1917; }
+.stat-ok { background: #dcfce7; color: #166534; }
+.stat-ok strong { color: #166534; }
+.stat-ko { background: #fee2e2; color: #991b1b; }
+.stat-ko strong { color: #991b1b; }
+
+/* Formulario público estilo Typeform: una pregunta por pantalla */
+.tf-input { width: 100%; border: 0; border-bottom: 2px solid #d6d3d1; background: transparent; padding: 10px 2px; font-size: 24px; line-height: 1.3; color: #1c1917; border-radius: 0; }
+.tf-input:focus { outline: none; }
+.tf-input::placeholder { color: #a8a29e; }
+.tf-textarea { width: 100%; border: 1px solid #d6d3d1; border-radius: 12px; background: #fff; padding: 14px; font-size: 18px; line-height: 1.5; color: #1c1917; resize: vertical; }
+.tf-textarea:focus { outline: 2px solid currentColor; }
+@keyframes tf-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.tf-step { animation: tf-in .28s ease both; }
+@keyframes tf-shake { 0%,100% { transform: none; } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.tf-shake { animation: tf-shake .22s ease 2; }
+.plan-desc, .plan-desc * { text-align: left !important; }
+.plan-desc ul, .plan-desc ol { padding-left: 22px; margin: 8px 0; }
+.plan-desc li { margin: 4px 0; }
+.plan-desc p { margin: 8px 0; }
