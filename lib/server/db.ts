@@ -1,0 +1,56 @@
+import { Pool, QueryResultRow } from 'pg';
+
+const globalForDb = globalThis as unknown as { pool?: Pool; schemaReady?: Promise<void> };
+
+export const pool = globalForDb.pool || new Pool({
+  connectionString: process.env.DATABASE_URL || 'postgres://formularios:formularios@localhost:5432/formularios',
+});
+globalForDb.pool = pool;
+
+const schema = `
+CREATE TABLE IF NOT EXISTS users (
+  email TEXT PRIMARY KEY,
+  password_hash TEXT NOT NULL,
+  created_at BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS admins (
+  email TEXT NOT NULL REFERENCES users(email) ON DELETE CASCADE,
+  school_id TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('admin', 'superadmin')),
+  created_at BIGINT NOT NULL,
+  created_by TEXT,
+  PRIMARY KEY (email, school_id)
+);
+CREATE TABLE IF NOT EXISTS forms (
+  id TEXT PRIMARY KEY,
+  school_id TEXT NOT NULL,
+  payload JSONB NOT NULL,
+  created_at BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS responses (
+  id TEXT PRIMARY KEY,
+  form_id TEXT NOT NULL REFERENCES forms(id) ON DELETE CASCADE,
+  school_id TEXT NOT NULL,
+  payload JSONB NOT NULL,
+  created_at BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  token TEXT PRIMARY KEY,
+  email TEXT NOT NULL REFERENCES users(email) ON DELETE CASCADE,
+  expires_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS responses_form_created_idx ON responses(form_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS forms_school_created_idx ON forms(school_id, created_at DESC);
+`;
+
+export async function ensureSchema() {
+  if (!globalForDb.schemaReady) {
+    globalForDb.schemaReady = pool.query(schema).then(() => undefined);
+  }
+  await globalForDb.schemaReady;
+}
+
+export async function query<T extends QueryResultRow = any>(text: string, values: unknown[] = []) {
+  await ensureSchema();
+  return pool.query<T>(text, values);
+}

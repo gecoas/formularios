@@ -161,11 +161,32 @@ git branch -M main
 git push -u origin main
 ```
 
+## Despliegue con Docker y PostgreSQL
+
+La aplicación usa PostgreSQL local como base de datos. El servicio `db` de
+Compose crea las tablas automáticamente al arrancar la API y conserva los
+datos en el volumen `postgres_data`.
+
+```bash
+cp .env.example .env
+# Edita .env y cambia POSTGRES_PASSWORD y NEXT_PUBLIC_SUPERADMIN_EMAILS
+docker compose --env-file .env up -d --build
+```
+
+La aplicación queda disponible en `http://localhost:3000`. El primer acceso
+del correo configurado en `NEXT_PUBLIC_SUPERADMIN_EMAILS` crea su perfil de
+administrador general automáticamente. Las contraseñas se almacenan con
+bcrypt y las sesiones se guardan en PostgreSQL mediante una cookie HTTP-only.
+
+Para ver los logs: `docker compose logs -f formularios`. Para detener los
+servicios sin borrar los datos: `docker compose down`.
+
 ## Desarrollo local
 
 ```bash
 npm install
-cp .env.example .env.local   # rellena los valores de Firebase
+docker compose up -d db
+cp .env.example .env.local
 npm run dev
 ```
 
@@ -176,5 +197,5 @@ configuración pendiente.
 
 ## Tecnología
 
-Next.js 14 + Firebase (Firestore, Authentication, Cloud Messaging). Sin
-contraseñas compartidas: cada administrador entra con su correo.
+Next.js 14 + PostgreSQL. Sin contraseñas compartidas: cada administrador entra
+con su correo y contraseña.
