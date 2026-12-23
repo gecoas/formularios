@@ -18,7 +18,8 @@ export default function SchoolLogo({
 }) {
   const [failed, setFailed] = useState(false);
   if (!school) {
-    return <span style={{ fontWeight: 800, fontSize: 17, letterSpacing: 0.2 }}>COAS · Formularios</span>;
+    if (failed) return <span style={{ fontWeight: 800, fontSize: 17, letterSpacing: 0.2 }}>COAS · Formularios</span>;
+    return <img src="/logos/coas.png" alt="COAS · Formularios" onError={() => setFailed(true)} style={{ height, width: 'auto', maxWidth, objectFit: 'contain', display: 'block' }} />;
   }
   if (failed) {
     return (
