@@ -28,7 +28,6 @@ function Header({ school, progress }: { school: School | null; progress: number 
     <header style={{ position: 'sticky', top: 0, background: 'rgba(248,247,245,.96)', zIndex: 10 }}>
       <div style={{ maxWidth: 720, margin: '0 auto', padding: '14px 20px 10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <SchoolLogo school={school} height={42} maxWidth={210} />
-        {school && <span style={{ fontSize: 13, color: '#78716c', fontWeight: 600, textAlign: 'right' }}>{school.name}</span>}
       </div>
       <div style={{ height: 4, background: '#e7e5e4' }}>
         <div
