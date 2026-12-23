@@ -515,7 +515,7 @@ function AdminHome() {
                       <tr>
                         {([
                           ['title', 'Formulario'],
-                          ['school', 'Colegio'],
+                          ...(isSuper ? [['school', 'Colegio'] as const] : []),
                           ['kind', 'Tipo'],
                           ['status', 'Estado'],
                           ['createdAt', 'Creado'],
@@ -536,21 +536,20 @@ function AdminHome() {
                           <tr key={f.id}>
                             <td className="admin-title-cell">
                               {f.headerImage ? <img src={f.headerImage} alt="" className="admin-form-thumb" /> : <span className="admin-form-thumb admin-form-thumb-empty">📋</span>}
-                              <strong>{f.title}</strong>
+                              <button type="button" className="admin-title-link" onClick={() => setEditing(f)}>{f.title}</button>
                             </td>
-                            <td>{school?.name || f.schoolId}</td>
-                            <td>{formKind(f) === 'hijos' ? 'Hijos' : 'Familias'}</td>
+                            {isSuper && <td>{school?.name || f.schoolId}</td>}
+                            <td><span className="admin-kind-chip" style={{ background: school?.accentSoft || '#f1f5f9', color: school?.accent || '#475569' }}>{formKind(f) === 'hijos' ? 'Hijos' : 'Familias'}</span></td>
                             <td><span className={`badge ${f.status === 'open' ? 'badge-open' : 'badge-closed'}`}>{f.status === 'open' ? 'Abierto' : 'Cerrado'}</span></td>
                             <td className="admin-date-cell">{new Date(f.createdAt).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })}</td>
                             <td>{c.total}</td>
                             <td className="admin-actions-cell">
-                              <a href={`/admin/${f.id}`} className="btn btn-xs" style={{ textDecoration: 'none', background: school?.accent || '#932040', color: '#fff' }}>Respuestas</a>
-                              <a href={`/f/${f.id}`} target="_blank" rel="noreferrer" className="btn btn-ghost btn-xs" style={{ textDecoration: 'none' }}>Vista</a>
-                              <button className="btn btn-ghost btn-xs" onClick={() => copyLink(f.id)}>{copied === f.id ? '¡Copiado!' : 'Copiar'}</button>
-                              <button className="btn btn-ghost btn-xs" onClick={() => setEditing(f)}>Editar</button>
-                              <button className="btn btn-ghost btn-xs" onClick={() => handleDuplicate(f)}>Duplicar</button>
-                              <button className="btn btn-ghost btn-xs" onClick={() => toggleStatus(f)}>{f.status === 'open' ? 'Cerrar' : 'Reabrir'}</button>
-                              <button className="btn btn-danger btn-xs" onClick={() => handleDelete(f)}>Borrar</button>
+                              <a href={`/admin/${f.id}`} className="btn btn-xs admin-icon-btn" title="Ver respuestas" aria-label="Ver respuestas" style={{ background: school?.accent || '#932040', color: '#fff' }}>▤</a>
+                              <a href={`/f/${f.id}`} target="_blank" rel="noreferrer" className="btn btn-ghost btn-xs admin-icon-btn" title="Abrir vista de familias" aria-label="Abrir vista de familias">↗</a>
+                              <button className="btn btn-ghost btn-xs admin-icon-btn" onClick={() => copyLink(f.id)} title="Copiar enlace" aria-label="Copiar enlace">{copied === f.id ? '✓' : '🔗'}</button>
+                              <button className="btn btn-ghost btn-xs admin-icon-btn" onClick={() => handleDuplicate(f)} title="Duplicar formulario" aria-label="Duplicar formulario">⧉</button>
+                              <button className="btn btn-ghost btn-xs admin-icon-btn" onClick={() => toggleStatus(f)} title={f.status === 'open' ? 'Cerrar formulario' : 'Reabrir formulario'} aria-label={f.status === 'open' ? 'Cerrar formulario' : 'Reabrir formulario'}>{f.status === 'open' ? 'Ⅱ' : '▶'}</button>
+                              <button className="btn btn-danger btn-xs admin-icon-btn" onClick={() => handleDelete(f)} title="Borrar formulario" aria-label="Borrar formulario">⌫</button>
                             </td>
                           </tr>
                         );
