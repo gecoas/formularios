@@ -568,7 +568,7 @@ function AdminHome() {
             scopedForms.length === 0 ? (
               <div className="card" style={{ padding: 32, textAlign: 'center' }}>
                 <div style={{ fontSize: 40 }}>📋</div>
-                <h2>Aún no hay formularios{isSuper && schoolFilter !== 'all' ? ` de ${getSchool(schoolFilter)?.name}` : ''}</h2>
+                <h2>No hay formularios creados todavía{isSuper && schoolFilter !== 'all' ? ` en ${getSchool(schoolFilter)?.name}` : ''}.</h2>
                 <p style={{ color: '#64748b' }}>Crea el primero y comparte su enlace con las familias.</p>
                 <button className="btn" onClick={() => setEditing(emptyForm())} style={{ background: accent, color: '#fff' }}>+ Crear primer formulario</button>
               </div>
