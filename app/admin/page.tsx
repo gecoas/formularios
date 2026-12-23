@@ -492,12 +492,12 @@ function AdminHome() {
       ) : (
         <>
           {!isSharedOnly && (
-            visibleForms.length === 0 ? (
+            forms.length === 0 ? (
               <div className="card" style={{ padding: 32, textAlign: 'center' }}>
                 <div style={{ fontSize: 40 }}>📋</div>
-                <h2>{tableQuery ? 'No hay formularios que coincidan' : `Aún no hay formularios${isSuper && schoolFilter !== 'all' ? ` de ${getSchool(schoolFilter)?.name}` : ''}`}</h2>
-                <p style={{ color: '#64748b' }}>{tableQuery ? 'Prueba con otra palabra o limpia el filtro.' : 'Crea el primero y comparte su enlace con las familias.'}</p>
-                {!tableQuery && <button className="btn" onClick={() => setEditing(emptyForm())} style={{ background: accent, color: '#fff' }}>+ Crear primer formulario</button>}
+                <h2>Aún no hay formularios{isSuper && schoolFilter !== 'all' ? ` de ${getSchool(schoolFilter)?.name}` : ''}</h2>
+                <p style={{ color: '#64748b' }}>Crea el primero y comparte su enlace con las familias.</p>
+                <button className="btn" onClick={() => setEditing(emptyForm())} style={{ background: accent, color: '#fff' }}>+ Crear primer formulario</button>
               </div>
             ) : (
               <section className="card admin-list" aria-label="Lista de formularios">
@@ -511,6 +511,13 @@ function AdminHome() {
                   />
                   <span className="admin-list-count">{visibleForms.length} formulario{visibleForms.length === 1 ? '' : 's'}</span>
                 </div>
+                {visibleForms.length === 0 ? (
+                  <div className="admin-filter-empty">
+                    <strong>No hay formularios que coincidan</strong>
+                    <span>Prueba con otra palabra o limpia el filtro.</span>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTableQuery('')} aria-label="Limpiar filtro">× Limpiar filtro</button>
+                  </div>
+                ) : (
                 <div className="admin-table-wrap">
                   <table className="admin-table">
                     <thead>
@@ -559,6 +566,7 @@ function AdminHome() {
                     </tbody>
                   </table>
                 </div>
+                )}
               </section>
             )
           )}
