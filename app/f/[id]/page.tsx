@@ -400,19 +400,6 @@ export default function PublicForm() {
       return (
         <div style={{ display: 'grid', gap: 14 }}>
           {questionTitle('Autorización', true)}
-          <p style={{ margin: 0, fontSize: 17, lineHeight: 1.55 }}>{form.authText}</p>
-          {isFullAuth && (
-            <>
-              <div>
-                <label className="label">Nombre y apellidos del padre, madre o tutor que autoriza *</label>
-                <input className="field" value={authByName} onChange={(e) => setAuthByName(e.target.value)} placeholder="Ej. María García López" autoComplete="name" />
-              </div>
-              <div>
-                <label className="label">DNI de quien autoriza *</label>
-                <input className="field" value={authByDni} onChange={(e) => setAuthByDni(e.target.value)} placeholder="Ej. 12345678A" autoComplete="off" style={{ maxWidth: 240 }} />
-              </div>
-            </>
-          )}
           <label
             style={{
               display: 'flex',
@@ -426,10 +413,20 @@ export default function PublicForm() {
             }}
           >
             <input type="checkbox" checked={authorized} onChange={(e) => setAuthorized(e.target.checked)} style={{ marginTop: 3, width: 20, height: 20, flexShrink: 0, accentColor: accent }} />
-            <span style={{ fontSize: 16, lineHeight: 1.5 }}>
-              {isFullAuth ? 'He leído la autorización anterior y la acepto. *' : 'Acepto la autorización anterior. *'}
-            </span>
+            <span style={{ fontSize: 16, lineHeight: 1.5 }}>{form.authText}</span>
           </label>
+          {isFullAuth && (
+            <>
+              <div>
+                <label className="label">Nombre y apellidos del padre, madre o tutor que autoriza *</label>
+                <input className="field" value={authByName} onChange={(e) => setAuthByName(e.target.value)} placeholder="Ej. María García López" autoComplete="name" />
+              </div>
+              <div>
+                <label className="label">DNI de quien autoriza *</label>
+                <input className="field" value={authByDni} onChange={(e) => setAuthByDni(e.target.value)} placeholder="Ej. 12345678A" autoComplete="off" style={{ maxWidth: 240 }} />
+              </div>
+            </>
+          )}
           {isFullAuth && (
             <p style={{ fontSize: 12, color: '#78716c', margin: 0, lineHeight: 1.5 }}>{dataClause(school?.name || 'COAS')}</p>
           )}
