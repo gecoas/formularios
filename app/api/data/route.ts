@@ -35,8 +35,10 @@ function response(data: unknown, status = 200) { return NextResponse.json(data, 
 function fail(message: string, status = 400) { return response({ error: message }, status); }
 function isAdmin(s: Session | null) { return !!s?.profile && ['admin', 'superadmin'].includes(s.profile.role); }
 function canUseSchool(s: Session, schoolId: string) { return s.profile?.role === 'superadmin' || s.profile?.schoolId === schoolId; }
-function setSessionCookie(res: NextResponse, token: string) {
-  res.cookies.set('coas_session', token, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 60 * 60 * 24 * 30 });
+function setSessionCookie(res: NextResponse, token: string, req: NextRequest) {
+  const forwardedProto = req.headers.get('x-forwarded-proto');
+  const secure = req.nextUrl.protocol === 'https:' || forwardedProto === 'https:';
+  res.cookies.set('coas_session', token, { httpOnly: true, sameSite: 'lax', secure, path: '/', maxAge: 60 * 60 * 24 * 30 });
 }
 
 export async function POST(req: NextRequest) {
@@ -58,7 +60,7 @@ export async function POST(req: NextRequest) {
       const token = randomBytes(32).toString('hex');
       await query('INSERT INTO sessions (token, email, expires_at) VALUES ($1, $2, $3)', [token, email, Date.now() + 30 * 24 * 60 * 60 * 1000]);
       const res = response({ ok: true, email });
-      setSessionCookie(res, token);
+      setSessionCookie(res, token, req);
       return res;
     }
     if (action === 'signout') {
