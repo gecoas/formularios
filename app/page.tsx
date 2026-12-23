@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CoasForm } from '../lib/types';
 import { listOpenForms } from '../lib/store';
-import { SCHOOLS, getSchool } from '../lib/schools';
+import { SCHOOLS, getSchool, schoolFromHostname } from '../lib/schools';
 import SchoolLogo from '../components/SchoolLogo';
 
 export default function HomePage() {
@@ -10,8 +10,10 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [schoolFilter, setSchoolFilter] = useState<string>('all');
+  const [hostSchool, setHostSchool] = useState<string | null>(null);
 
   useEffect(() => {
+    setHostSchool(schoolFromHostname(window.location.hostname));
     (async () => {
       try {
         setForms(await listOpenForms());
@@ -23,27 +25,26 @@ export default function HomePage() {
     })();
   }, []);
 
-  const visible = useMemo(
-    () => (schoolFilter === 'all' ? forms : forms.filter((f) => f.schoolId === schoolFilter)),
-    [forms, schoolFilter]
-  );
+  const selectedSchool = hostSchool || (schoolFilter === 'all' ? null : schoolFilter);
+  const visible = useMemo(() => selectedSchool ? forms.filter((f) => f.schoolId === selectedSchool) : forms, [forms, selectedSchool]);
+  const currentSchool = selectedSchool ? getSchool(selectedSchool) : null;
 
   return (
     <main style={{ maxWidth: 620, margin: '0 auto', padding: '28px 16px 48px' }}>
       <header style={{ textAlign: 'center', marginBottom: 22 }}>
         <div style={{ display: 'flex', justifyContent: 'center', gap: 18, flexWrap: 'wrap', alignItems: 'center' }}>
-          {SCHOOLS.map((s) => (
-            <SchoolLogo key={s.id} school={s} height={44} maxWidth={170} />
-          ))}
+          {currentSchool
+            ? <SchoolLogo school={currentSchool} height={56} maxWidth={230} />
+            : SCHOOLS.map((s) => <SchoolLogo key={s.id} school={s} height={44} maxWidth={170} />)}
         </div>
-        <h1 style={{ margin: '16px 0 8px', fontSize: 32, lineHeight: 1.15 }}>Formularios COAS</h1>
+        <h1 style={{ margin: '16px 0 8px', fontSize: 32, lineHeight: 1.15 }}>{currentSchool ? `Formularios ${currentSchool.name}` : 'Formularios COAS'}</h1>
         <p style={{ color: '#57534e', fontSize: 17, lineHeight: 1.5, margin: 0 }}>
           Formularios de los colegios del Grupo Educativo COAS para sus familias.
           Elige el de tu colegio: tardas un minuto.
         </p>
       </header>
 
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', marginBottom: 18 }}>
+      {!hostSchool && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', marginBottom: 18 }}>
         <button
           className="btn btn-sm"
           onClick={() => setSchoolFilter('all')}
@@ -69,7 +70,7 @@ export default function HomePage() {
             {s.name}
           </button>
         ))}
-      </div>
+      </div>}
 
       {loading ? (
         <p style={{ textAlign: 'center', color: '#57534e' }}>Cargando formularios…</p>
@@ -80,9 +81,9 @@ export default function HomePage() {
           <div style={{ fontSize: 40 }}>📋</div>
           <h2 style={{ margin: '10px 0 6px' }}>Ahora mismo no hay formularios abiertos</h2>
           <p style={{ color: '#57534e', margin: 0 }}>
-            {schoolFilter === 'all'
+            {!selectedSchool
               ? 'Cuando tu colegio publique uno aparecerá aquí.'
-              : `Cuando ${getSchool(schoolFilter)?.name || 'tu colegio'} publique uno aparecerá aquí.`}
+              : `Cuando ${currentSchool?.name || 'tu colegio'} publique uno aparecerá aquí.`}
           </p>
         </div>
       ) : (

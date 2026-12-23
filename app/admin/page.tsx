@@ -4,7 +4,7 @@ import { CoasForm, Question, QuestionType, formKind, uid } from '../../lib/types
 import { listForms, listSharedForms, saveForm, deleteForm, listResponses } from '../../lib/store';
 import { pushPermission, enableAdminPush, listenForegroundPush, clearAppBadge } from '../../lib/push';
 import { useAuth } from '../../lib/auth';
-import { SCHOOLS, getSchool } from '../../lib/schools';
+import { SCHOOLS, getSchool, schoolPublicHostname } from '../../lib/schools';
 import AdminGate from '../../components/AdminGate';
 import RichTextEditor from '../../components/RichTextEditor';
 import SchoolLogo from '../../components/SchoolLogo';
@@ -218,8 +218,10 @@ function AdminHome() {
     await refresh();
   }
 
-  function copyLink(id: string) {
-    const url = `${window.location.origin}/f/${id}`;
+  function copyLink(id: string, schoolId?: string) {
+    const hostname = schoolId ? schoolPublicHostname(schoolId) : null;
+    const origin = hostname ? `${window.location.protocol}//${hostname}` : window.location.origin;
+    const url = `${origin}/f/${id}`;
     navigator.clipboard.writeText(url).then(() => { setCopied(id); setTimeout(() => setCopied(''), 2000); });
   }
 
@@ -546,7 +548,7 @@ function AdminHome() {
                             <td className="admin-actions-cell">
                               <a href={`/admin/${f.id}`} className="btn btn-xs admin-icon-btn" title="Ver respuestas" aria-label="Ver respuestas" style={{ background: school?.accent || '#932040', color: '#fff' }}>▤</a>
                               <a href={`/f/${f.id}`} target="_blank" rel="noreferrer" className="btn btn-ghost btn-xs admin-icon-btn" title="Abrir vista de familias" aria-label="Abrir vista de familias">↗</a>
-                              <button className="btn btn-ghost btn-xs admin-icon-btn" onClick={() => copyLink(f.id)} title="Copiar enlace" aria-label="Copiar enlace">{copied === f.id ? '✓' : '🔗'}</button>
+                              <button className="btn btn-ghost btn-xs admin-icon-btn" onClick={() => copyLink(f.id, f.schoolId)} title="Copiar enlace" aria-label="Copiar enlace">{copied === f.id ? '✓' : '🔗'}</button>
                               <button className="btn btn-ghost btn-xs admin-icon-btn" onClick={() => handleDuplicate(f)} title="Duplicar formulario" aria-label="Duplicar formulario">⧉</button>
                               <button className="btn btn-ghost btn-xs admin-icon-btn" onClick={() => toggleStatus(f)} title={f.status === 'open' ? 'Cerrar formulario' : 'Reabrir formulario'} aria-label={f.status === 'open' ? 'Cerrar formulario' : 'Reabrir formulario'}>{f.status === 'open' ? 'Ⅱ' : '▶'}</button>
                               <button className="btn btn-danger btn-xs admin-icon-btn" onClick={() => handleDelete(f)} title="Borrar formulario" aria-label="Borrar formulario">⌫</button>

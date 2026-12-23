@@ -47,6 +47,21 @@ export const SCHOOLS: School[] = [
   },
 ];
 
+const SCHOOL_HOSTS: Record<string, string> = {
+  'formularios-alcaste.gecoas.es': 'alcaste-las-fuentes',
+  'formularios-ayalde.gecoas.es': 'ayalde-munabe',
+  'formularios-erain.gecoas.es': 'erain-eskibel',
+};
+
+export function schoolFromHostname(hostname: string): string | null {
+  return SCHOOL_HOSTS[hostname.toLowerCase()] || null;
+}
+
+export function schoolPublicHostname(schoolId: string): string | null {
+  const entry = Object.entries(SCHOOL_HOSTS).find(([, id]) => id === schoolId);
+  return entry?.[0] || null;
+}
+
 export function getSchool(id: string | undefined | null): School | null {
   if (!id) return null;
   return SCHOOLS.find((s) => s.id === id) || null;
