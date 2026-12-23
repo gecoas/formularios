@@ -56,7 +56,6 @@ export default function PublicForm() {
   const [childSurname, setChildSurname] = useState('');
   const [curso, setCurso] = useState('');
   const [familyName, setFamilyName] = useState('');
-  const [attends, setAttends] = useState<'si' | 'no' | ''>('');
   const [authorized, setAuthorized] = useState(false);
   const [authByName, setAuthByName] = useState('');
   const [authByDni, setAuthByDni] = useState('');
@@ -99,7 +98,7 @@ export default function PublicForm() {
     if (!form) return ['welcome'];
     const list = ['welcome'];
     if (isFamilias) list.push('familyName');
-    else list.push('childName', 'childSurname', 'curso', 'attends');
+    else list.push('childName', 'childSurname', 'curso');
     for (const q of form.questions) list.push(`q:${q.id}`);
     if (!isFamilias) list.push('observation');
     if (form.authText) list.push('auth');
@@ -136,8 +135,6 @@ export default function PublicForm() {
         return childSurname.trim() ? '' : 'Escribe los apellidos de tu hijo.';
       case 'curso':
         return curso ? '' : 'Elige el curso de tu hijo.';
-      case 'attends':
-        return attends ? '' : 'Elige si se apunta o no.';
       case 'observation':
         return '';
       case 'auth': {
@@ -225,7 +222,6 @@ export default function PublicForm() {
               childName: childName.trim(),
               childSurname: childSurname.trim(),
               curso,
-              attends: attends as 'si' | 'no',
               observation: observation.trim(),
             }),
         authorized: form.authText ? authorized : undefined,
@@ -247,7 +243,6 @@ export default function PublicForm() {
             childName: isFamilias ? '' : childName.trim(),
             childSurname: isFamilias ? '' : childSurname.trim(),
             familyName: isFamilias ? familyName.trim() : '',
-            attends: isFamilias ? '' : attends,
           }),
         }).catch(() => {});
       } catch {}
@@ -306,7 +301,7 @@ export default function PublicForm() {
       return (
         <div>
           {form.headerImage && (
-            <img src={form.headerImage} alt="" style={{ width: '100%', maxHeight: 240, objectFit: 'cover', borderRadius: 16, marginBottom: 20 }} />
+            <img src={form.headerImage} alt="" style={{ width: '100%', height: 'auto', maxHeight: 360, objectFit: 'contain', borderRadius: 16, marginBottom: 20 }} />
           )}
           <h1 style={{ fontSize: 32, lineHeight: 1.2, margin: '0 0 10px' }}>{form.title}</h1>
           {(form.planDate || form.planPlace) && (
@@ -382,21 +377,6 @@ export default function PublicForm() {
                 {c}
               </button>
             ))}
-          </div>
-        </div>
-      );
-    }
-    if (stepKey === 'attends') {
-      return (
-        <div>
-          {questionTitle('¿Se apunta?', true)}
-          <div style={{ display: 'grid', gap: 10 }}>
-            <button type="button" style={choiceBtn(attends === 'si')} onClick={() => chooseAndNext(() => setAttends('si'))}>
-              ✅ Sí, se apunta
-            </button>
-            <button type="button" style={choiceBtn(attends === 'no')} onClick={() => chooseAndNext(() => setAttends('no'))}>
-              ❌ No se apunta
-            </button>
           </div>
         </div>
       );
@@ -553,12 +533,7 @@ export default function PublicForm() {
             <h1 style={{ margin: '12px 0 8px', fontSize: 32 }}>
               ¡Gracias{isFamilias ? `, ${familyName}` : childName ? `, ${childName}` : ''}!
             </h1>
-            {!isFamilias && (
-              <p style={{ color: '#57534e', fontSize: 17 }}>
-                {attends === 'si' ? 'Queda apuntado. ¡Nos vemos allí! 🎉' : 'Queda anotado que no se apunta.'}
-              </p>
-            )}
-            {isFamilias && <p style={{ color: '#57534e', fontSize: 17 }}>Hemos registrado tu respuesta.</p>}
+             <p style={{ color: '#57534e', fontSize: 17 }}>Hemos registrado tu respuesta.</p>
             <p style={{ fontSize: 14, color: '#a8a29e' }}>
               Tu nombre queda guardado en este móvil para que no tengas que escribirlo en los próximos formularios.
             </p>
@@ -568,7 +543,6 @@ export default function PublicForm() {
                 setSent(false);
                 setObservation('');
                 setAnswers({});
-                setAttends('');
                 setAuthorized(false);
                 setError('');
                 setStep(0);
@@ -587,7 +561,7 @@ export default function PublicForm() {
       <>
         <Header school={school} progress={null} />
         <main style={{ maxWidth: 720, margin: '40px auto', padding: 20 }}>
-          {form.headerImage && <img src={form.headerImage} alt="" style={{ width: '100%', maxHeight: 220, objectFit: 'cover', borderRadius: 16 }} />}
+           {form.headerImage && <img src={form.headerImage} alt="" style={{ width: '100%', height: 'auto', maxHeight: 360, objectFit: 'contain', borderRadius: 16 }} />}
           <div className="card" style={{ padding: 28, textAlign: 'center', marginTop: 14 }}>
             <h1>{form.title}</h1>
             <p style={{ color: '#57534e' }}>Este formulario ya está cerrado y no admite más respuestas.</p>

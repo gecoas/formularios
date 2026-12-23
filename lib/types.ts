@@ -63,7 +63,6 @@ export interface CoasResponse {
   childName?: string;
   childSurname?: string;
   curso?: string;
-  attends?: 'si' | 'no';
   observation?: string;
   // Campo de formularios de familias
   familyName?: string;

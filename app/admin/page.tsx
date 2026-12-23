@@ -35,7 +35,7 @@ function AdminHome() {
 
   const [forms, setForms] = useState<CoasForm[]>([]);
   const [sharedForms, setSharedForms] = useState<CoasForm[]>([]);
-  const [counts, setCounts] = useState<Record<string, { total: number; si: number; no: number }>>({});
+  const [counts, setCounts] = useState<Record<string, { total: number }>>({});
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<CoasForm | null>(null);
   const [saving, setSaving] = useState(false);
@@ -77,10 +77,10 @@ function AdminHome() {
         if (!isSharedOnly) shared = shared.filter((f) => f.schoolId !== profile?.schoolId);
       }
       setSharedForms(shared);
-      const c: Record<string, { total: number; si: number; no: number }> = {};
+       const c: Record<string, { total: number }> = {};
       for (const f of [...list, ...shared]) {
         const res = await listResponses(f.id);
-        c[f.id] = { total: res.length, si: res.filter((r) => r.attends === 'si').length, no: res.filter((r) => r.attends === 'no').length };
+         c[f.id] = { total: res.length };
       }
       setCounts(c);
     } catch (e: any) {
@@ -118,7 +118,6 @@ function AdminHome() {
   }, [forms, isSuper, schoolFilter]);
 
   const totalResp = useMemo(() => visibleForms.reduce((a, f) => a + (counts[f.id]?.total || 0), 0), [visibleForms, counts]);
-  const totalSi = useMemo(() => visibleForms.reduce((a, f) => a + (counts[f.id]?.si || 0), 0), [visibleForms, counts]);
 
   function handleImageFile(file: File | undefined) {
     if (!file || !editing) return;
@@ -233,7 +232,7 @@ function AdminHome() {
           </div>
           <p style={{ fontSize: 13, color: '#64748b', margin: 0 }}>
             {(editing.kind || 'hijos') === 'hijos'
-              ? 'Campos fijos: nombre, apellidos, curso, ¿se apunta?, observaciones (+ autorización si la activas).'
+               ? 'Campos fijos: nombre, apellidos, curso y observaciones (+ autorización si la activas).'
               : 'Campos fijos: solo nombre de la familia. Después añade las preguntas que quieras.'}
           </p>
         </div>
@@ -256,7 +255,7 @@ function AdminHome() {
             </div>
             <div>
               <label className="label">Imagen de cabecera</label>
-              {editing.headerImage && <img src={editing.headerImage} alt="" style={{ width: '100%', maxHeight: 220, objectFit: 'cover', borderRadius: 12, marginBottom: 10 }} />}
+               {editing.headerImage && <img src={editing.headerImage} alt="" style={{ width: '100%', height: 'auto', maxHeight: 360, objectFit: 'contain', borderRadius: 12, marginBottom: 10 }} />}
               <input type="file" accept="image/*" onChange={(e) => handleImageFile(e.target.files?.[0])} />
               <div style={{ fontSize: 13, color: '#64748b', marginTop: 6 }}>O pega una URL de imagen:</div>
               <input className="field" style={{ marginTop: 6 }} value={editing.headerImage.startsWith('data:') ? '' : editing.headerImage} onChange={(e) => setEditing({ ...editing, headerImage: e.target.value })} placeholder="https://…" />
@@ -293,7 +292,7 @@ function AdminHome() {
             <h2 style={{ marginTop: 0, fontSize: 18 }}>Preguntas</h2>
             <p style={{ color: '#64748b', fontSize: 14, marginTop: 0 }}>
               {(editing.kind || 'hijos') === 'hijos'
-                ? 'Todos los formularios de hijos ya incluyen: nombre, apellidos, curso, ¿se apunta? y observaciones. Aquí añade las preguntas extra que necesites.'
+                 ? 'Todos los formularios de hijos ya incluyen: nombre, apellidos, curso y observaciones. Aquí añade las preguntas extra que necesites.'
                 : 'Los formularios de familias ya incluyen el nombre de la familia. Aquí añade las preguntas que necesites.'}
             </p>
             {editing.questions.map((q, i) => (
@@ -346,7 +345,7 @@ function AdminHome() {
     const school = getSchool(f.schoolId);
     return (
       <article key={f.id} className="card" style={{ overflow: 'hidden' }}>
-        {f.headerImage && <img src={f.headerImage} alt="" style={{ width: '100%', maxHeight: 120, objectFit: 'cover', display: 'block' }} />}
+        {f.headerImage && <img src={f.headerImage} alt="" style={{ width: '100%', height: 'auto', maxHeight: 220, objectFit: 'contain', display: 'block' }} />}
         <div style={{ padding: '14px 18px 12px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
             <h2 style={{ margin: 0, fontSize: 18 }}>{f.title}</h2>
@@ -363,8 +362,6 @@ function AdminHome() {
           </div>
           <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
             <span className="stat"><strong>{c.total}</strong> respuestas</span>
-            {(f.kind || 'hijos') === 'hijos' && <span className="stat stat-ok"><strong>{c.si}</strong> se apuntan</span>}
-            {(f.kind || 'hijos') === 'hijos' && <span className="stat stat-ko"><strong>{c.no}</strong> no se apuntan</span>}
             {!readOnly && (f.sharedWith?.length || 0) > 0 && (
               <span className="stat">🔗 resultados compartidos con {f.sharedWith!.length}</span>
             )}
@@ -453,7 +450,6 @@ function AdminHome() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 12, margin: '20px 0' }}>
           <div className="card" style={{ padding: 16 }}><div style={{ fontSize: 28, fontWeight: 800 }}>{visibleForms.length}</div><div style={{ color: '#64748b', fontSize: 14 }}>Formularios{isSuper && schoolFilter !== 'all' ? ` de ${getSchool(schoolFilter)?.name}` : ''}</div></div>
           <div className="card" style={{ padding: 16 }}><div style={{ fontSize: 28, fontWeight: 800 }}>{totalResp}</div><div style={{ color: '#64748b', fontSize: 14 }}>Respuestas totales</div></div>
-          <div className="card" style={{ padding: 16 }}><div style={{ fontSize: 28, fontWeight: 800, color: accent }}>{totalSi}</div><div style={{ color: '#64748b', fontSize: 14 }}>Apuntados en total</div></div>
         </div>
       )}
 

@@ -96,7 +96,7 @@ export default function HomePage() {
                 className="plan-btn"
                 style={{ textDecoration: 'none', color: 'inherit', borderColor: school?.accent || '#932040' }}
               >
-                {f.headerImage && <img src={f.headerImage} alt="" style={{ width: '100%', maxHeight: 130, objectFit: 'cover', display: 'block' }} />}
+                {f.headerImage && <img src={f.headerImage} alt="" style={{ width: '100%', height: 'auto', maxHeight: 220, objectFit: 'contain', display: 'block' }} />}
                 <div style={{ padding: '14px 18px 16px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                     <SchoolLogo school={school} height={30} maxWidth={150} />

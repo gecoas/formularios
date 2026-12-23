@@ -28,7 +28,7 @@ function AdminDetail() {
   const { status, profile } = useAuth();
   const [form, setForm] = useState<CoasForm | null>(null);
   const [responses, setResponses] = useState<CoasResponse[]>([]);
-  const [filter, setFilter] = useState<'all' | 'si' | 'no'>('all');
+  const [filter, setFilter] = useState<'all'>('all');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -55,7 +55,6 @@ function AdminDetail() {
 
   const filtered = useMemo(() => {
     return responses.filter((r) => {
-      if (filter !== 'all' && r.attends !== filter) return false;
       if (search) {
         const hay = ((r.familyName || '') + ' ' + (r.childName || '') + ' ' + (r.childSurname || '')).toLowerCase();
         if (!hay.includes(search.toLowerCase())) return false;
@@ -64,17 +63,11 @@ function AdminDetail() {
     });
   }, [responses, filter, search]);
 
-  const si = responses.filter((r) => r.attends === 'si').length;
-  const no = responses.filter((r) => r.attends === 'no').length;
-
   const perCurso = useMemo(() => {
-    const map = new Map<string, { total: number; si: number }>();
+    const map = new Map<string, number>();
     for (const r of responses) {
       const c = r.curso || 'Sin curso';
-      const e = map.get(c) || { total: 0, si: 0 };
-      e.total++;
-      if (r.attends === 'si') e.si++;
-      map.set(c, e);
+      map.set(c, (map.get(c) || 0) + 1);
     }
     return [...map.entries()].sort((a, b) => {
       const ia = CURSOS.indexOf(a[0]);
@@ -107,13 +100,13 @@ function AdminDetail() {
     const isFullAuth = form.authText && (form.authType || 'simple') === 'full';
     const header = ['Colegio', 'Fecha', ...(isFam
       ? ['Familia', ...(form.authText ? ['Autorizado'] : []), ...(isFullAuth ? ['Autoriza (nombre)', 'Autoriza (DNI)'] : []), ...qHeaders]
-      : ['Nombre', 'Apellidos', 'Curso', 'Se apunta', ...(form.authText ? ['Autorizado'] : []), ...(isFullAuth ? ['Autoriza (nombre)', 'Autoriza (DNI)'] : []), 'Observaciones', ...qHeaders])];
+       : ['Nombre', 'Apellidos', 'Curso', ...(form.authText ? ['Autorizado'] : []), ...(isFullAuth ? ['Autoriza (nombre)', 'Autoriza (DNI)'] : []), 'Observaciones', ...qHeaders])];
     const rows = filtered.map((r) => [
       school?.name || form.schoolId,
       new Date(r.createdAt).toLocaleString('es-ES'),
       ...(isFam
         ? [r.familyName || '']
-        : [r.childName || '', r.childSurname || '', r.curso || '', r.attends === 'si' ? 'Sí' : 'No']),
+         : [r.childName || '', r.childSurname || '', r.curso || '']),
       ...(form.authText ? [r.authorized ? 'Sí' : 'No'] : []),
       ...(isFullAuth ? [r.authByName || '', r.authByDni || ''] : []),
       ...(!isFam ? [r.observation || ''] : []),
@@ -185,7 +178,7 @@ function AdminDetail() {
           ⚠️ {loadError}
         </div>
       )}
-      {form.headerImage && <img src={form.headerImage} alt="" style={{ width: '100%', maxHeight: 200, objectFit: 'cover', borderRadius: 16, marginTop: 14 }} />}
+      {form.headerImage && <img src={form.headerImage} alt="" style={{ width: '100%', height: 'auto', maxHeight: 360, objectFit: 'contain', borderRadius: 16, marginTop: 14 }} />}
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 16, flexWrap: 'wrap' }}>
         <SchoolLogo school={school} height={42} />
         <div>
@@ -205,9 +198,6 @@ function AdminDetail() {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12, margin: '18px 0' }}>
         <div className="card" style={{ padding: 16 }}><div style={{ fontSize: 28, fontWeight: 800 }}>{responses.length}</div><div style={{ color: '#64748b' }}>Han rellenado</div></div>
-        {!isFamilias && <div className="card" style={{ padding: 16 }}><div style={{ fontSize: 28, fontWeight: 800, color: '#0d9488' }}>{si} ✅</div><div style={{ color: '#64748b' }}>Se apuntan</div></div>}
-        {!isFamilias && <div className="card" style={{ padding: 16 }}><div style={{ fontSize: 28, fontWeight: 800, color: '#b91c1c' }}>{no}</div><div style={{ color: '#64748b' }}>No se apuntan</div></div>}
-        {!isFamilias && <div className="card" style={{ padding: 16 }}><div style={{ fontSize: 28, fontWeight: 800 }}>{responses.length ? Math.round((si / responses.length) * 100) : 0}%</div><div style={{ color: '#64748b' }}>Se apuntan</div></div>}
       </div>
 
       {!isFamilias && perCurso.length > 0 && (
@@ -217,8 +207,7 @@ function AdminDetail() {
             {perCurso.map(([curso, d]) => (
               <div key={curso} style={{ background: '#f8fafc', borderRadius: 10, padding: '10px 12px' }}>
                 <div style={{ fontWeight: 800, fontSize: 13 }}>{curso}</div>
-                <div style={{ fontSize: 22, fontWeight: 800 }}>{d.total}</div>
-                <div style={{ fontSize: 12, color: '#0d9488' }}>✅ {d.si} se apuntan</div>
+                <div style={{ fontSize: 22, fontWeight: 800 }}>{d}</div>
               </div>
             ))}
           </div>
@@ -227,8 +216,6 @@ function AdminDetail() {
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
         <button className="btn btn-ghost" onClick={() => setFilter('all')} style={{ background: filter === 'all' ? accent : undefined, color: filter === 'all' ? '#fff' : undefined }}>Todos ({responses.length})</button>
-        {!isFamilias && <button className="btn btn-ghost" onClick={() => setFilter('si')} style={{ background: filter === 'si' ? accent : undefined, color: filter === 'si' ? '#fff' : undefined }}>Se apuntan ({si})</button>}
-        {!isFamilias && <button className="btn btn-ghost" onClick={() => setFilter('no')} style={{ background: filter === 'no' ? accent : undefined, color: filter === 'no' ? '#fff' : undefined }}>No se apuntan ({no})</button>}
         <input className="field" style={{ maxWidth: 280 }} placeholder={isFamilias ? 'Buscar por familia…' : 'Buscar por nombre…'} value={search} onChange={(e) => setSearch(e.target.value)} />
         <button className="btn" onClick={exportCSV} style={{ background: accent, color: '#fff' }}>⬇ Exportar CSV</button>
         {canManage && <a href={`/f/${form.id}`} target="_blank" rel="noreferrer" className="btn btn-ghost" style={{ textDecoration: 'none' }}>Ver formulario ↗</a>}
@@ -247,7 +234,6 @@ function AdminDetail() {
                   <>
                     <th style={{ padding: 12 }}>Hijo</th>
                     <th style={{ padding: 12 }}>Curso</th>
-                    <th style={{ padding: 12 }}>Se apunta</th>
                   </>
                 )}
                 {form.authText && <th style={{ padding: 12 }}>Autorizado</th>}
@@ -266,7 +252,6 @@ function AdminDetail() {
                     <>
                       <td style={{ padding: 12, fontWeight: 700 }}>{r.childName || ''} {r.childSurname || ''}</td>
                       <td style={{ padding: 12, whiteSpace: 'nowrap' }}>{r.curso || '—'}</td>
-                      <td style={{ padding: 12 }}>{r.attends === 'si' ? '✅ Sí' : '❌ No'}</td>
                     </>
                   )}
                   {form.authText && <td style={{ padding: 12 }}>{r.authorized ? '✅ Sí' : '❌ No'}{(form.authType || 'simple') === 'full' && r.authByName && <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>{r.authByName}{r.authByDni ? ` · DNI ${r.authByDni}` : ''}</div>}</td>}
