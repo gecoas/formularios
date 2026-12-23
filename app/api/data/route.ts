@@ -27,14 +27,19 @@ async function session(req: NextRequest): Promise<Session | null> {
   const admin = admins.rows.find((a) => a.role === 'admin');
   if (superadmin) return { email, profile: { email, role: 'superadmin' } };
   if (admin) return { email, profile: { email, schoolId: admin.schoolId, role: 'admin' } };
-  const shared = await query("SELECT 1 FROM forms WHERE payload->'sharedWith' ? $1 LIMIT 1", [email]);
-  return { email, profile: shared.rows[0] ? { email, role: 'viewer' } : null };
+  return { email, profile: null };
 }
 
 function response(data: unknown, status = 200) { return NextResponse.json(data, { status }); }
 function fail(message: string, status = 400) { return response({ error: message }, status); }
 function isAdmin(s: Session | null) { return !!s?.profile && ['admin', 'superadmin'].includes(s.profile.role); }
 function canUseSchool(s: Session, schoolId: string) { return s.profile?.role === 'superadmin' || s.profile?.schoolId === schoolId; }
+async function canLogin(email: string) {
+  const envSuper = (process.env.NEXT_PUBLIC_SUPERADMIN_EMAILS || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean).includes(email);
+  if (envSuper) return true;
+  const result = await query('SELECT 1 FROM admins WHERE email = $1 LIMIT 1', [email]);
+  return !!result.rows[0];
+}
 function setSessionCookie(res: NextResponse, token: string, req: NextRequest) {
   const forwardedProto = req.headers.get('x-forwarded-proto');
   const secure = req.nextUrl.protocol === 'https:' || forwardedProto === 'https:';
@@ -50,6 +55,7 @@ export async function POST(req: NextRequest) {
       const email = String(body.email || '').trim().toLowerCase();
       const password = String(body.password || '');
       if (!email || password.length < 6) return fail('Correo o contraseña no válidos');
+      if (!(await canLogin(email))) return fail('no-access', 403);
       const found = await query<{ password_hash: string | null }>('SELECT password_hash FROM users WHERE email = $1', [email]);
       if (action === 'signup') {
         const passwordHash = await bcrypt.hash(password, 12);
@@ -79,8 +85,7 @@ export async function POST(req: NextRequest) {
       const s = await session(req);
       if (!s) return response({ status: 'signed-out', user: null, profile: null });
       if (!s.profile) {
-        const shared = await query("SELECT 1 FROM forms WHERE payload->'sharedWith' ? $1 LIMIT 1", [s.email]);
-        return response({ status: shared.rows[0] ? 'shared' : 'no-access', user: { email: s.email }, profile: shared.rows[0] ? { email: s.email, role: 'viewer' } : null });
+        return response({ status: 'no-access', user: { email: s.email }, profile: null });
       }
       return response({ status: s.profile.role === 'superadmin' ? 'superadmin' : 'admin', user: { email: s.email }, profile: s.profile });
     }
@@ -120,6 +125,7 @@ export async function POST(req: NextRequest) {
       return response(result.rows.map((r) => r.payload));
     }
     if (action === 'listSharedForms') {
+      if (!isAdmin(s)) return fail('Sin permiso', 403);
       const result = await query<{ payload: CoasForm }>('SELECT payload FROM forms WHERE payload->\'sharedWith\' ? $1 ORDER BY created_at DESC', [s.email]);
       return response(result.rows.map((r) => r.payload));
     }
@@ -138,9 +144,7 @@ export async function POST(req: NextRequest) {
     if (action === 'listResponses') {
       const form = await query<{ payload: CoasForm }>('SELECT payload FROM forms WHERE id = $1', [body.formId]);
       if (!form.rows[0]) return response([]);
-      const shared = (form.rows[0].payload.sharedWith || []).includes(s.email);
-      if (!isAdmin(s) && !shared) return fail('Sin permiso', 403);
-      if (isAdmin(s) && !canUseSchool(s, form.rows[0].payload.schoolId)) return fail('Sin permiso', 403);
+      if (!isAdmin(s) || !canUseSchool(s, form.rows[0].payload.schoolId)) return fail('Sin permiso', 403);
       const result = await query<{ payload: CoasResponse }>('SELECT payload FROM responses WHERE form_id = $1 ORDER BY created_at DESC', [body.formId]);
       return response(result.rows.map((r) => r.payload));
     }
