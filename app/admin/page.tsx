@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { CoasForm, Question, QuestionType, uid } from '../../lib/types';
+import { CoasForm, Question, QuestionType, formKind, uid } from '../../lib/types';
 import { listForms, listSharedForms, saveForm, deleteForm, listResponses } from '../../lib/store';
 import { pushPermission, enableAdminPush, listenForegroundPush, clearAppBadge } from '../../lib/push';
 import { useAuth } from '../../lib/auth';
@@ -42,6 +42,8 @@ function AdminHome() {
   const [copied, setCopied] = useState('');
   const [loadError, setLoadError] = useState('');
   const [schoolFilter, setSchoolFilter] = useState<string>('all');
+  const [tableQuery, setTableQuery] = useState('');
+  const [sortConfig, setSortConfig] = useState<{ key: 'title' | 'school' | 'kind' | 'status' | 'createdAt' | 'responses'; direction: 'asc' | 'desc' }>({ key: 'createdAt', direction: 'desc' });
   const [pushState, setPushState] = useState<'unknown' | 'off' | 'on' | 'working' | 'unsupported'>('unknown');
   const [pushMsg, setPushMsg] = useState('');
 
@@ -110,12 +112,42 @@ function AdminHome() {
 
   const visibleForms = useMemo(() => {
     const list = isSuper && schoolFilter !== 'all' ? forms.filter((f) => f.schoolId === schoolFilter) : forms;
-    return [...list].sort((a, b) => {
-      const sa = a.status === 'open' ? 0 : 1;
-      const sb = b.status === 'open' ? 0 : 1;
-      return sa - sb || b.createdAt - a.createdAt;
+    const needle = tableQuery.trim().toLocaleLowerCase('es');
+    const filtered = list.filter((f) => {
+      if (!needle) return true;
+      const school = getSchool(f.schoolId);
+      const date = new Date(f.createdAt).toLocaleString('es-ES');
+      return [f.title, school?.name, formKind(f), f.status === 'open' ? 'abierto' : 'cerrado', f.planDate, f.planPlace, f.createdBy, date, String(f.createdAt), String(counts[f.id]?.total || 0)]
+        .join(' ')
+        .toLocaleLowerCase('es')
+        .includes(needle);
     });
-  }, [forms, isSuper, schoolFilter]);
+    return [...filtered].sort((a, b) => {
+      let left: string | number = '';
+      let right: string | number = '';
+      if (sortConfig.key === 'title') { left = a.title; right = b.title; }
+      if (sortConfig.key === 'school') { left = getSchool(a.schoolId)?.name || a.schoolId; right = getSchool(b.schoolId)?.name || b.schoolId; }
+      if (sortConfig.key === 'kind') { left = formKind(a); right = formKind(b); }
+      if (sortConfig.key === 'status') { left = a.status; right = b.status; }
+      if (sortConfig.key === 'createdAt') { left = a.createdAt; right = b.createdAt; }
+      if (sortConfig.key === 'responses') { left = counts[a.id]?.total || 0; right = counts[b.id]?.total || 0; }
+      const comparison = typeof left === 'number' && typeof right === 'number'
+        ? left - right
+        : String(left).localeCompare(String(right), 'es', { sensitivity: 'base' });
+      return comparison * (sortConfig.direction === 'asc' ? 1 : -1);
+    });
+  }, [forms, isSuper, schoolFilter, tableQuery, sortConfig, counts]);
+
+  function sortBy(key: typeof sortConfig.key) {
+    setSortConfig((current) => current.key === key
+      ? { key, direction: current.direction === 'asc' ? 'desc' : 'asc' }
+      : { key, direction: key === 'createdAt' ? 'desc' : 'asc' });
+  }
+
+  function sortMark(key: typeof sortConfig.key) {
+    if (sortConfig.key !== key) return '↕';
+    return sortConfig.direction === 'asc' ? '↑' : '↓';
+  }
 
   const totalResp = useMemo(() => visibleForms.reduce((a, f) => a + (counts[f.id]?.total || 0), 0), [visibleForms, counts]);
 
@@ -461,12 +493,72 @@ function AdminHome() {
             visibleForms.length === 0 ? (
               <div className="card" style={{ padding: 32, textAlign: 'center' }}>
                 <div style={{ fontSize: 40 }}>📋</div>
-                <h2>Aún no hay formularios{isSuper && schoolFilter !== 'all' ? ` de ${getSchool(schoolFilter)?.name}` : ''}</h2>
-                <p style={{ color: '#64748b' }}>Crea el primero y comparte su enlace con las familias.</p>
-                <button className="btn" onClick={() => setEditing(emptyForm())} style={{ background: accent, color: '#fff' }}>+ Crear primer formulario</button>
+                <h2>{tableQuery ? 'No hay formularios que coincidan' : `Aún no hay formularios${isSuper && schoolFilter !== 'all' ? ` de ${getSchool(schoolFilter)?.name}` : ''}`}</h2>
+                <p style={{ color: '#64748b' }}>{tableQuery ? 'Prueba con otra palabra o limpia el filtro.' : 'Crea el primero y comparte su enlace con las familias.'}</p>
+                {!tableQuery && <button className="btn" onClick={() => setEditing(emptyForm())} style={{ background: accent, color: '#fff' }}>+ Crear primer formulario</button>}
               </div>
             ) : (
-              <div style={{ display: 'grid', gap: 16 }}>{visibleForms.map((f) => formCard(f, false))}</div>
+              <section className="card admin-list" aria-label="Lista de formularios">
+                <div className="admin-list-toolbar">
+                  <input
+                    className="field"
+                    value={tableQuery}
+                    onChange={(e) => setTableQuery(e.target.value)}
+                    placeholder="Filtrar por título, colegio, estado o fecha…"
+                    aria-label="Filtrar formularios"
+                  />
+                  <span className="admin-list-count">{visibleForms.length} formulario{visibleForms.length === 1 ? '' : 's'}</span>
+                </div>
+                <div className="admin-table-wrap">
+                  <table className="admin-table">
+                    <thead>
+                      <tr>
+                        {([
+                          ['title', 'Formulario'],
+                          ['school', 'Colegio'],
+                          ['kind', 'Tipo'],
+                          ['status', 'Estado'],
+                          ['createdAt', 'Creado'],
+                          ['responses', 'Respuestas'],
+                        ] as const).map(([key, label]) => (
+                          <th key={key} scope="col">
+                            <button type="button" className="admin-sort" onClick={() => sortBy(key)}>{label} <span aria-hidden>{sortMark(key)}</span></button>
+                          </th>
+                        ))}
+                        <th scope="col" className="admin-actions-heading">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibleForms.map((f) => {
+                        const school = getSchool(f.schoolId);
+                        const c = counts[f.id] || { total: 0 };
+                        return (
+                          <tr key={f.id}>
+                            <td className="admin-title-cell">
+                              {f.headerImage ? <img src={f.headerImage} alt="" className="admin-form-thumb" /> : <span className="admin-form-thumb admin-form-thumb-empty">📋</span>}
+                              <strong>{f.title}</strong>
+                            </td>
+                            <td>{school?.name || f.schoolId}</td>
+                            <td>{formKind(f) === 'hijos' ? 'Hijos' : 'Familias'}</td>
+                            <td><span className={`badge ${f.status === 'open' ? 'badge-open' : 'badge-closed'}`}>{f.status === 'open' ? 'Abierto' : 'Cerrado'}</span></td>
+                            <td className="admin-date-cell">{new Date(f.createdAt).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })}</td>
+                            <td>{c.total}</td>
+                            <td className="admin-actions-cell">
+                              <a href={`/admin/${f.id}`} className="btn btn-xs" style={{ textDecoration: 'none', background: school?.accent || '#932040', color: '#fff' }}>Respuestas</a>
+                              <a href={`/f/${f.id}`} target="_blank" rel="noreferrer" className="btn btn-ghost btn-xs" style={{ textDecoration: 'none' }}>Vista</a>
+                              <button className="btn btn-ghost btn-xs" onClick={() => copyLink(f.id)}>{copied === f.id ? '¡Copiado!' : 'Copiar'}</button>
+                              <button className="btn btn-ghost btn-xs" onClick={() => setEditing(f)}>Editar</button>
+                              <button className="btn btn-ghost btn-xs" onClick={() => handleDuplicate(f)}>Duplicar</button>
+                              <button className="btn btn-ghost btn-xs" onClick={() => toggleStatus(f)}>{f.status === 'open' ? 'Cerrar' : 'Reabrir'}</button>
+                              <button className="btn btn-danger btn-xs" onClick={() => handleDelete(f)}>Borrar</button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
             )
           )}
 
