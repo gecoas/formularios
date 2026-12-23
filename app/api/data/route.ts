@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { randomBytes } from 'crypto';
 import { query } from '../../../lib/server/db';
 import { SCHOOLS } from '../../../lib/schools';
-import { AdminProfile, CoasForm, CoasResponse } from '../../../lib/types';
+import { AdminProfile, CoasForm, CoasResponse, DEFAULT_CURSOS } from '../../../lib/types';
 
 export const runtime = 'nodejs';
 
@@ -95,6 +95,12 @@ export async function POST(req: NextRequest) {
       const result = await query<{ payload: CoasForm }>('SELECT payload FROM forms WHERE payload->>\'status\' = \'open\' ORDER BY created_at DESC');
       return response(result.rows.map((r) => r.payload));
     }
+    if (action === 'getCourses') {
+      const schoolId = String(body.schoolId || '');
+      if (!SCHOOLS.some((school) => school.id === schoolId)) return fail('Colegio no encontrado', 404);
+      const result = await query<{ courses: string[] }>('SELECT courses FROM school_settings WHERE school_id = $1', [schoolId]);
+      return response(result.rows[0]?.courses || DEFAULT_CURSOS);
+    }
     if (action === 'getForm') {
       const result = await query<{ payload: CoasForm }>('SELECT payload FROM forms WHERE id = $1', [body.id]);
       const form = result.rows[0]?.payload;
@@ -116,6 +122,18 @@ export async function POST(req: NextRequest) {
       return response({ ok: true });
     }
     if (!s) return fail('No autenticado', 401);
+
+    if (action === 'saveCourses') {
+      const schoolId = String(body.schoolId || '');
+      if (!isAdmin(s) || !canUseSchool(s, schoolId)) return fail('Sin permiso', 403);
+      const courses = Array.isArray(body.courses)
+        ? body.courses.map((course: unknown) => String(course).trim()).filter(Boolean).slice(0, 100)
+        : [];
+      const uniqueCourses = [...new Set(courses)];
+      if (uniqueCourses.length === 0) return fail('Debe existir al menos un curso');
+      await query('INSERT INTO school_settings (school_id, courses, updated_at) VALUES ($1, $2, $3) ON CONFLICT (school_id) DO UPDATE SET courses = EXCLUDED.courses, updated_at = EXCLUDED.updated_at', [schoolId, JSON.stringify(uniqueCourses), Date.now()]);
+      return response({ ok: true });
+    }
 
     if (action === 'listForms') {
       if (!isAdmin(s)) return fail('Sin acceso', 403);

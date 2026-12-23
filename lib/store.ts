@@ -84,6 +84,14 @@ export function deleteAdmin(email: string, schoolId: string): Promise<void> {
   return api('deleteAdmin', { email, schoolId }).then(() => undefined);
 }
 
+export function getCourses(schoolId: string): Promise<string[]> {
+  return api<string[]>('getCourses', { schoolId });
+}
+
+export function saveCourses(schoolId: string, courses: string[]): Promise<void> {
+  return api('saveCourses', { schoolId, courses }).then(() => undefined);
+}
+
 export function isLocalDemo(): boolean { return false; }
 
 const LS_CHILD = 'coas_hijo_v1';

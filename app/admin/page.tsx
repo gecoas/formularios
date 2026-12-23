@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { CoasForm, Question, QuestionType, formKind, uid } from '../../lib/types';
-import { listForms, listSharedForms, saveForm, deleteForm, listResponses } from '../../lib/store';
+import { CoasForm, Question, QuestionType, formKind, uid, DEFAULT_CURSOS } from '../../lib/types';
+import { listForms, listSharedForms, saveForm, deleteForm, listResponses, getCourses, saveCourses } from '../../lib/store';
 import { pushPermission, enableAdminPush, listenForegroundPush, clearAppBadge } from '../../lib/push';
 import { useAuth } from '../../lib/auth';
 import { SCHOOLS, getSchool, schoolPublicHostname } from '../../lib/schools';
@@ -18,6 +18,68 @@ const QUESTION_TYPES: { value: QuestionType; label: string }[] = [
   { value: 'checkbox', label: 'Varias opciones' },
   { value: 'select', label: 'Desplegable' },
 ];
+
+function CourseSettings({ schoolId, onDone }: { schoolId: string; onDone: () => void }) {
+  const school = getSchool(schoolId);
+  const [courses, setCourses] = useState<string[]>(DEFAULT_CURSOS);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    getCourses(schoolId).then(setCourses).catch(() => setCourses(DEFAULT_CURSOS)).finally(() => setLoading(false));
+  }, [schoolId]);
+
+  function update(index: number, value: string) {
+    setCourses((current) => current.map((course, i) => i === index ? value : course));
+  }
+
+  async function save() {
+    const cleaned = courses.map((course) => course.trim()).filter(Boolean);
+    if (!cleaned.length) { setMessage('Debe quedar al menos un curso.'); return; }
+    setSaving(true);
+    setMessage('');
+    try {
+      await saveCourses(schoolId, cleaned);
+      setCourses(cleaned);
+      setMessage('Configuración guardada.');
+    } catch (error: any) {
+      setMessage(error?.message || 'No se pudo guardar la configuración.');
+    } finally { setSaving(false); }
+  }
+
+  return (
+    <main style={{ maxWidth: 720, margin: '0 auto', padding: 20 }}>
+      <button className="btn btn-ghost" onClick={onDone}>← Volver</button>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 16 }}>
+        <SchoolLogo school={school} height={44} />
+        <div>
+          <h1 style={{ margin: 0, fontSize: 26 }}>Configuración</h1>
+          <p style={{ margin: '4px 0 0', color: '#64748b' }}>Cursos de {school?.name || 'tu colegio'}</p>
+        </div>
+      </div>
+      <div className="card" style={{ padding: 20, marginTop: 20 }}>
+        <p style={{ color: '#64748b', marginTop: 0 }}>Edita los nombres, añade cursos o elimina los que no utilice tu colegio. Este orden aparecerá en los formularios para hijos.</p>
+        {loading ? <p>Cargando cursos…</p> : (
+          <div style={{ display: 'grid', gap: 8 }}>
+            {courses.map((course, index) => (
+              <div key={`${index}-${course}`} style={{ display: 'flex', gap: 8 }}>
+                <input className="field" value={course} onChange={(e) => update(index, e.target.value)} aria-label={`Curso ${index + 1}`} />
+                <button type="button" className="btn btn-danger" onClick={() => setCourses((current) => current.filter((_, i) => i !== index))} title="Eliminar curso" aria-label={`Eliminar ${course}`}>×</button>
+              </div>
+            ))}
+            <button type="button" className="btn btn-ghost" onClick={() => setCourses((current) => [...current, ''])}>+ Añadir curso</button>
+          </div>
+        )}
+        {message && <p style={{ color: message.includes('guardada') ? '#0f766e' : '#b91c1c', fontSize: 14 }}>{message}</p>}
+        <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
+          <button className="btn" onClick={save} disabled={loading || saving} style={{ background: school?.accent || '#932040', color: '#fff' }}>{saving ? 'Guardando…' : 'Guardar cursos'}</button>
+          <button className="btn btn-ghost" onClick={onDone}>Cancelar</button>
+        </div>
+      </div>
+    </main>
+  );
+}
 
 export default function AdminPage() {
   return (
@@ -38,6 +100,7 @@ function AdminHome() {
   const [counts, setCounts] = useState<Record<string, { total: number }>>({});
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<CoasForm | null>(null);
+  const [configuringSchoolId, setConfiguringSchoolId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState('');
   const [loadError, setLoadError] = useState('');
@@ -110,8 +173,9 @@ function AdminHome() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSharedOnly]);
 
+  const scopedForms = isSuper && schoolFilter !== 'all' ? forms.filter((f) => f.schoolId === schoolFilter) : forms;
   const visibleForms = useMemo(() => {
-    const list = isSuper && schoolFilter !== 'all' ? forms.filter((f) => f.schoolId === schoolFilter) : forms;
+    const list = scopedForms;
     const needle = tableQuery.trim().toLocaleLowerCase('es');
     const filtered = list.filter((f) => {
       if (!needle) return true;
@@ -136,7 +200,7 @@ function AdminHome() {
         : String(left).localeCompare(String(right), 'es', { sensitivity: 'base' });
       return comparison * (sortConfig.direction === 'asc' ? 1 : -1);
     });
-  }, [forms, isSuper, schoolFilter, tableQuery, sortConfig, counts]);
+  }, [scopedForms, tableQuery, sortConfig, counts]);
 
   function sortBy(key: typeof sortConfig.key) {
     setSortConfig((current) => current.key === key
@@ -227,6 +291,8 @@ function AdminHome() {
 
   const headerSchool = isSuper ? getSchool(schoolFilter !== 'all' ? schoolFilter : undefined) : mySchool;
   const accent = headerSchool?.accent || '#932040';
+
+  if (configuringSchoolId) return <CourseSettings schoolId={configuringSchoolId} onDone={() => setConfiguringSchoolId(null)} />;
 
   if (editing) {
     const editSchool = getSchool(editing.schoolId);
@@ -457,8 +523,15 @@ function AdminHome() {
           )}
           {!isSharedOnly && pushState === 'working' && <span style={{ alignSelf: 'center', color: '#64748b', fontSize: 14 }}>Activando…</span>}
           {isSuper && <a href="/admin/admins" className="btn btn-ghost" style={{ textDecoration: 'none' }}>👥 Administradores</a>}
-          {!isSharedOnly && (
-            <button className="btn" onClick={() => setEditing(emptyForm())} style={{ background: accent, color: '#fff' }}>+ Nuevo formulario</button>
+           {!isSharedOnly && (
+             <button className="btn btn-ghost" onClick={() => {
+               const target = isSuper ? (schoolFilter !== 'all' ? schoolFilter : '') : (profile?.schoolId || '');
+               if (!target) alert('Selecciona primero un colegio para configurar sus cursos.');
+               else setConfiguringSchoolId(target);
+             }}>⚙ Configuración</button>
+           )}
+           {!isSharedOnly && (
+             <button className="btn" onClick={() => setEditing(emptyForm())} style={{ background: accent, color: '#fff' }}>+ Nuevo formulario</button>
           )}
           <button className="btn btn-ghost" onClick={() => signOut()}>Salir</button>
         </div>
@@ -492,7 +565,7 @@ function AdminHome() {
       ) : (
         <>
           {!isSharedOnly && (
-            forms.length === 0 ? (
+            scopedForms.length === 0 ? (
               <div className="card" style={{ padding: 32, textAlign: 'center' }}>
                 <div style={{ fontSize: 40 }}>📋</div>
                 <h2>Aún no hay formularios{isSuper && schoolFilter !== 'all' ? ` de ${getSchool(schoolFilter)?.name}` : ''}</h2>

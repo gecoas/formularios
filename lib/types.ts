@@ -40,7 +40,16 @@ export interface CoasForm {
   sharedWith?: string[];
 }
 
-export const CURSOS = ['4º EP', '5º EP', '6º EP', '1º ESO', '2º ESO', '3º ESO', '4º ESO', '1º Bach', '2º Bach'];
+export const DEFAULT_CURSOS = [
+  '1 año', '2 años', '3 años',
+  '1º Infantil', '2º Infantil', '3º Infantil',
+  '1º Primaria', '2º Primaria', '3º Primaria', '4º Primaria', '5º Primaria', '6º Primaria',
+  '1º ESO', '2º ESO', '3º ESO', '4º ESO',
+  '1º Bachillerato', '2º Bachillerato',
+];
+
+// Orden por defecto usado para respuestas antiguas y como fallback visual.
+export const CURSOS = DEFAULT_CURSOS;
 
 // Tipo del formulario con valor por defecto
 export function formKind(f: { kind?: FormKind }): FormKind {

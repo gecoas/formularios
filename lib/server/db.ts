@@ -39,6 +39,11 @@ CREATE TABLE IF NOT EXISTS sessions (
   email TEXT NOT NULL REFERENCES users(email) ON DELETE CASCADE,
   expires_at BIGINT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS school_settings (
+  school_id TEXT PRIMARY KEY,
+  courses JSONB NOT NULL,
+  updated_at BIGINT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS responses_form_created_idx ON responses(form_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS forms_school_created_idx ON forms(school_id, created_at DESC);
 ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;

@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { CoasForm, Question, CURSOS, dataClause, formKind } from '../../../lib/types';
+import { CoasForm, Question, DEFAULT_CURSOS, dataClause, formKind } from '../../../lib/types';
 import {
   getForm,
   saveResponse,
@@ -11,6 +11,7 @@ import {
   saveChild,
   getSavedFamily,
   saveFamily,
+  getCourses,
 } from '../../../lib/store';
 import { getSchool, School } from '../../../lib/schools';
 import SchoolLogo from '../../../components/SchoolLogo';
@@ -54,6 +55,7 @@ export default function PublicForm() {
   const [childName, setChildName] = useState('');
   const [childSurname, setChildSurname] = useState('');
   const [curso, setCurso] = useState('');
+  const [courses, setCourses] = useState<string[]>(DEFAULT_CURSOS);
   const [familyName, setFamilyName] = useState('');
   const [authorized, setAuthorized] = useState(false);
   const [authByName, setAuthByName] = useState('');
@@ -70,7 +72,12 @@ export default function PublicForm() {
       try {
         const f = await getForm(id);
         if (!f) setNotFound(true);
-        else setForm(f);
+        else {
+          setForm(f);
+          if (formKind(f) === 'hijos') {
+            try { setCourses(await getCourses(f.schoolId)); } catch { setCourses(DEFAULT_CURSOS); }
+          }
+        }
       } catch (e) {
         console.error(e);
         setNotFound(true);
@@ -371,7 +378,7 @@ export default function PublicForm() {
         <div>
           {questionTitle('Curso', true)}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))', gap: 10 }}>
-            {CURSOS.map((c) => (
+            {courses.map((c) => (
               <button key={c} type="button" style={{ ...choiceBtn(curso === c), justifyContent: 'center' }} onClick={() => chooseAndNext(() => setCurso(c))}>
                 {c}
               </button>
