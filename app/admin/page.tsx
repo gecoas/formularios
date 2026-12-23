@@ -426,7 +426,7 @@ function AdminHome() {
         <div style={{ minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <SchoolLogo school={headerSchool} height={40} maxWidth={200} />
-            <h1 style={{ margin: 0, fontSize: 20 }}>COAS · Formularios</h1>
+            {headerSchool && <h1 style={{ margin: 0, fontSize: 20 }}>COAS · Formularios</h1>}
           </div>
           <p style={{ color: '#64748b', margin: '8px 0 0', fontSize: 14 }}>
             {isSuper
