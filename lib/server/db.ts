@@ -10,7 +10,7 @@ globalForDb.pool = pool;
 const schema = `
 CREATE TABLE IF NOT EXISTS users (
   email TEXT PRIMARY KEY,
-  password_hash TEXT NOT NULL,
+  password_hash TEXT,
   created_at BIGINT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS admins (
@@ -41,6 +41,8 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS responses_form_created_idx ON responses(form_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS forms_school_created_idx ON forms(school_id, created_at DESC);
+ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;
+ALTER TABLE admins DROP CONSTRAINT IF EXISTS admins_email_fkey;
 `;
 
 export async function ensureSchema() {

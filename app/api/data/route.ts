@@ -50,11 +50,16 @@ export async function POST(req: NextRequest) {
       const email = String(body.email || '').trim().toLowerCase();
       const password = String(body.password || '');
       if (!email || password.length < 6) return fail('Correo o contraseña no válidos');
-      const found = await query<{ password_hash: string }>('SELECT password_hash FROM users WHERE email = $1', [email]);
+      const found = await query<{ password_hash: string | null }>('SELECT password_hash FROM users WHERE email = $1', [email]);
       if (action === 'signup') {
-        if (found.rows[0]) return fail('email-already-in-use', 409);
-        await query('INSERT INTO users (email, password_hash, created_at) VALUES ($1, $2, $3)', [email, await bcrypt.hash(password, 12), Date.now()]);
-      } else if (!found.rows[0] || !(await bcrypt.compare(password, found.rows[0].password_hash))) {
+        const passwordHash = await bcrypt.hash(password, 12);
+        if (found.rows[0]?.password_hash) return fail('email-already-in-use', 409);
+        if (found.rows[0]) {
+          await query('UPDATE users SET password_hash = $1 WHERE email = $2', [passwordHash, email]);
+        } else {
+          await query('INSERT INTO users (email, password_hash, created_at) VALUES ($1, $2, $3)', [email, passwordHash, Date.now()]);
+        }
+      } else if (!found.rows[0]?.password_hash || !(await bcrypt.compare(password, found.rows[0].password_hash))) {
         return fail('invalid-credential', 401);
       }
       const token = randomBytes(32).toString('hex');
@@ -153,7 +158,7 @@ export async function POST(req: NextRequest) {
     if (action === 'saveAdmin') {
       if (s.profile?.role !== 'superadmin') return fail('Sin permiso', 403);
       const email = String(body.email).trim().toLowerCase();
-      await query('INSERT INTO users (email, password_hash, created_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [email, await bcrypt.hash(randomBytes(24).toString('hex'), 10), Date.now()]);
+      await query('INSERT INTO users (email, password_hash, created_at) VALUES ($1, NULL, $2) ON CONFLICT DO NOTHING', [email, Date.now()]);
       await query('INSERT INTO admins (email, school_id, role, created_at, created_by) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (email, school_id) DO UPDATE SET role = EXCLUDED.role, created_by = EXCLUDED.created_by', [email, body.schoolId, body.role, Date.now(), s.email]);
       return response({ ok: true });
     }
