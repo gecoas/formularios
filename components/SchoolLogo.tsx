@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { School } from '../lib/schools';
 
 /**
@@ -17,6 +17,7 @@ export default function SchoolLogo({
   maxWidth?: number;
 }) {
   const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [school?.id]);
   if (!school) {
     if (failed) return <span style={{ fontWeight: 800, fontSize: 17, letterSpacing: 0.2 }}>COAS · Formularios</span>;
     return <img src="/logos/coas.png" alt="COAS · Formularios" onError={() => setFailed(true)} style={{ height, width: 'auto', maxWidth, objectFit: 'contain', display: 'block' }} />;
