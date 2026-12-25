@@ -56,6 +56,9 @@ input, textarea, select { font: inherit; }
 .help-card h2 { margin: 0 0 10px; font-size: 19px; }
 .help-card p { color: #57534e; line-height: 1.55; margin: 8px 0 0; }
 .help-card ol { margin: 0; padding-left: 22px; color: #57534e; line-height: 1.7; }
+.help-action-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.help-action-list span { display: inline-flex; align-items: center; gap: 7px; border: 1px solid #e7e5e4; border-radius: 9px; background: #fafaf9; padding: 8px 10px; color: #57534e; font-size: 13px; }
+.help-action-list b { display: inline-grid; place-items: center; min-width: 24px; height: 24px; border-radius: 6px; background: #f1e4e9; color: #932040; font-size: 15px; }
 @media (max-width: 700px) {
   .admin-list-toolbar { align-items: stretch; flex-direction: column; }
   .admin-list-toolbar .field { max-width: none; }

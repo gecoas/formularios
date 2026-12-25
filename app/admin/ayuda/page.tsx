@@ -53,7 +53,16 @@ function HelpContent() {
 
         <section className="card help-card">
           <h2>Acciones de la tabla</h2>
-          <p>El título abre la edición. Los iconos permiten ver respuestas, abrir la vista de familias, copiar el enlace, duplicar, cerrar o reabrir y borrar el formulario. Puedes ordenar por las columnas y filtrar por cualquier palabra.</p>
+          <p>El título abre la edición. Estos son los iconos disponibles:</p>
+          <div className="help-action-list">
+            <span><b>▤</b> Ver respuestas</span>
+            <span><b>↗</b> Abrir vista de familias</span>
+            <span><b>🔗</b> Copiar enlace</span>
+            <span><b>⧉</b> Duplicar formulario</span>
+            <span><b>Ⅱ / ▶</b> Cerrar o reabrir</span>
+            <span><b>⌫</b> Borrar formulario</span>
+          </div>
+          <p>Puedes ordenar por las columnas y filtrar por cualquier palabra.</p>
         </section>
       </div>
     </main>
