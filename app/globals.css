@@ -48,10 +48,14 @@ input, textarea, select { font: inherit; }
 .admin-form-thumb-empty { display: grid; place-items: center; font-size: 17px; }
 .admin-date-cell { font-variant-numeric: tabular-nums; }
 .admin-kind-chip { display: inline-block; border-radius: 999px; padding: 4px 9px; font-size: 12px; font-weight: 800; }
-.admin-actions-heading { text-align: right !important; }
+.admin-actions-heading { text-align: center !important; }
 .admin-actions-cell { position: sticky; right: 0; text-align: right; vertical-align: middle; white-space: nowrap; background: #fff; box-shadow: -8px 0 12px rgba(28,25,23,.06); }
 .admin-table tbody tr:hover .admin-actions-cell { background: #fffcfa; }
 .admin-icon-btn { width: 30px; height: 30px; padding: 0; display: inline-grid; place-items: center; margin-left: 4px; font-size: 14px; vertical-align: middle; }
+.help-card { padding: 20px; }
+.help-card h2 { margin: 0 0 10px; font-size: 19px; }
+.help-card p { color: #57534e; line-height: 1.55; margin: 8px 0 0; }
+.help-card ol { margin: 0; padding-left: 22px; color: #57534e; line-height: 1.7; }
 @media (max-width: 700px) {
   .admin-list-toolbar { align-items: stretch; flex-direction: column; }
   .admin-list-toolbar .field { max-width: none; }

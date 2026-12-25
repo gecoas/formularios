@@ -595,7 +595,8 @@ function AdminHome() {
            )}
            {!isSharedOnly && (
              <button className="btn" onClick={() => setEditing(emptyForm())} style={{ background: accent, color: '#fff' }}>+ Nuevo formulario</button>
-          )}
+           )}
+           <a className="btn btn-ghost" href="/admin/ayuda" style={{ textDecoration: 'none' }}>❔ Ayuda</a>
           <button className="btn btn-ghost" onClick={() => signOut()}>Salir</button>
         </div>
       </header>
