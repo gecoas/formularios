@@ -24,6 +24,8 @@ export interface CoasForm {
   questions: Question[];
   status: 'open' | 'closed';
   createdAt: number;
+  // Campo libre opcional para comentarios de la familia.
+  includeObservation?: boolean;
   // fecha de la actividad (opcional, texto libre)
   planDate?: string;
   planPlace?: string;

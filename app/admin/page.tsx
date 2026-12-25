@@ -121,6 +121,7 @@ function AdminHome() {
       questions: [],
       status: 'open',
       createdAt: Date.now(),
+      includeObservation: true,
       planDate: '',
       planPlace: '',
       createdBy: profile?.email,
@@ -332,7 +333,7 @@ function AdminHome() {
           </div>
           <p style={{ fontSize: 13, color: '#64748b', margin: 0 }}>
             {(editing.kind || 'hijos') === 'hijos'
-               ? 'Campos fijos: nombre, apellidos, curso y observaciones (+ autorización si la activas).'
+               ? `Campos fijos: nombre, apellidos, curso${editing.includeObservation !== false ? ' y observaciones' : ''} (+ autorización si la activas).`
               : 'Campos fijos: solo nombre de la familia. Después añade las preguntas que quieras.'}
           </p>
         </div>
@@ -366,6 +367,12 @@ function AdminHome() {
               <RichTextEditor value={editing.descriptionHtml} onChange={(html) => setEditing({ ...editing, descriptionHtml: html })} />
               <p style={{ fontSize: 13, color: '#64748b' }}>Aquí va lo que verán las familias en la pantalla de bienvenida: día, hora, lugar, qué llevar, precio, etc. Puedes poner negrita, colores, listas y enlaces.</p>
             </div>
+            {(editing.kind || 'hijos') === 'hijos' && (
+              <label style={{ display: 'flex', gap: 10, alignItems: 'center', border: '1px solid #e2e8f0', borderRadius: 12, padding: '11px 12px', cursor: 'pointer' }}>
+                <input type="checkbox" checked={editing.includeObservation !== false} onChange={(e) => setEditing({ ...editing, includeObservation: e.target.checked })} style={{ width: 19, height: 19 }} />
+                <span><strong>Incluir campo Observaciones</strong><br /><span style={{ fontSize: 13, color: '#64748b' }}>Permite que la familia añada un comentario libre.</span></span>
+              </label>
+            )}
             <div>
               <label className="label">Autorización (opcional)</label>
               <textarea className="field" rows={3} value={editing.authText || ''} onChange={(e) => setEditing({ ...editing, authText: e.target.value })} placeholder="Ej. Autorizo a mi hijo a participar en la excursión de fin de curso y a ser trasladado en autobús." />
