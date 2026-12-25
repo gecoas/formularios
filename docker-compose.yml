@@ -31,6 +31,13 @@ services:
     environment:
       NODE_ENV: production
       DATABASE_URL: postgres://${POSTGRES_USER:-formularios}:${POSTGRES_PASSWORD:-formularios-change-me}@db:5432/${POSTGRES_DB:-formularios}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SHARE_LINK_DAYS: ${SHARE_LINK_DAYS:-30}
     ports:
       - "${PORT:-3000}:3000"
     restart: unless-stopped

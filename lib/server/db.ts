@@ -44,6 +44,21 @@ CREATE TABLE IF NOT EXISTS school_settings (
   courses JSONB NOT NULL,
   updated_at BIGINT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS app_settings (
+  key TEXT PRIMARY KEY,
+  value JSONB NOT NULL,
+  updated_at BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS share_links (
+  token TEXT PRIMARY KEY,
+  form_id TEXT NOT NULL REFERENCES forms(id) ON DELETE CASCADE,
+  email TEXT NOT NULL,
+  expires_at BIGINT NOT NULL,
+  created_at BIGINT NOT NULL,
+  created_by TEXT NOT NULL,
+  revoked_at BIGINT
+);
+CREATE INDEX IF NOT EXISTS share_links_form_idx ON share_links(form_id);
 CREATE INDEX IF NOT EXISTS responses_form_created_idx ON responses(form_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS forms_school_created_idx ON forms(school_id, created_at DESC);
 ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;

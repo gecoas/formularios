@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { CoasForm, Question, QuestionType, formKind, uid, DEFAULT_CURSOS } from '../../lib/types';
-import { listForms, listSharedForms, saveForm, deleteForm, listResponses, getCourses, saveCourses } from '../../lib/store';
+import { listForms, listSharedForms, saveForm, deleteForm, listResponses, getCourses, saveCourses, getSmtpSettings, saveSmtpSettings, SmtpSettings } from '../../lib/store';
 import { pushPermission, enableAdminPush, listenForegroundPush, clearAppBadge } from '../../lib/push';
 import { useAuth } from '../../lib/auth';
 import { SCHOOLS, getSchool, schoolPublicHostname } from '../../lib/schools';
@@ -20,15 +20,24 @@ const QUESTION_TYPES: { value: QuestionType; label: string }[] = [
 ];
 
 function CourseSettings({ schoolId, onDone }: { schoolId: string; onDone: () => void }) {
+  const { status } = useAuth();
+  const isSuper = status === 'superadmin';
   const school = getSchool(schoolId);
   const [courses, setCourses] = useState<string[]>(DEFAULT_CURSOS);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+  const [smtp, setSmtp] = useState<SmtpSettings>({ host: '', port: 587, secure: false, user: '', password: '', from: '' });
+  const [smtpMessage, setSmtpMessage] = useState('');
+  const [savingSmtp, setSavingSmtp] = useState(false);
 
   useEffect(() => {
     getCourses(schoolId).then(setCourses).catch(() => setCourses(DEFAULT_CURSOS)).finally(() => setLoading(false));
   }, [schoolId]);
+
+  useEffect(() => {
+    if (isSuper) getSmtpSettings().then(setSmtp).catch(() => {});
+  }, [isSuper]);
 
   function update(index: number, value: string) {
     setCourses((current) => current.map((course, i) => i === index ? value : course));
@@ -46,6 +55,17 @@ function CourseSettings({ schoolId, onDone }: { schoolId: string; onDone: () => 
     } catch (error: any) {
       setMessage(error?.message || 'No se pudo guardar la configuración.');
     } finally { setSaving(false); }
+  }
+
+  async function saveSmtp() {
+    setSavingSmtp(true);
+    setSmtpMessage('');
+    try {
+      await saveSmtpSettings(smtp);
+      setSmtpMessage('Configuración SMTP guardada.');
+    } catch (error: any) {
+      setSmtpMessage(error?.message || 'No se pudo guardar SMTP.');
+    } finally { setSavingSmtp(false); }
   }
 
   return (
@@ -77,6 +97,22 @@ function CourseSettings({ schoolId, onDone }: { schoolId: string; onDone: () => 
           <button className="btn btn-ghost" onClick={onDone}>Cancelar</button>
         </div>
       </div>
+      {isSuper && <div className="card" style={{ padding: 20, marginTop: 16 }}>
+        <h2 style={{ margin: '0 0 6px', fontSize: 19 }}>Correo SMTP</h2>
+        <p style={{ color: '#64748b', fontSize: 14, marginTop: 0 }}>Se utilizará para enviar enlaces privados de respuestas sin crear cuentas.</p>
+        <div style={{ display: 'grid', gap: 10 }}>
+          <input className="field" value={smtp.host} onChange={(e) => setSmtp({ ...smtp, host: e.target.value })} placeholder="Servidor SMTP (smtp.example.com)" />
+          <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: 10 }}>
+            <input className="field" type="number" value={smtp.port} onChange={(e) => setSmtp({ ...smtp, port: Number(e.target.value) })} placeholder="Puerto" />
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}><input type="checkbox" checked={smtp.secure} onChange={(e) => setSmtp({ ...smtp, secure: e.target.checked })} /> SSL/TLS directo</label>
+          </div>
+          <input className="field" value={smtp.user} onChange={(e) => setSmtp({ ...smtp, user: e.target.value })} placeholder="Usuario SMTP" />
+          <input className="field" type="password" value={smtp.password} onChange={(e) => setSmtp({ ...smtp, password: e.target.value })} placeholder="Contraseña SMTP" />
+          <input className="field" value={smtp.from} onChange={(e) => setSmtp({ ...smtp, from: e.target.value })} placeholder="Formularios COAS <correo@gecoas.es>" />
+          <button className="btn" onClick={saveSmtp} disabled={savingSmtp} style={{ background: '#932040', color: '#fff', justifySelf: 'start' }}>{savingSmtp ? 'Guardando…' : 'Guardar SMTP'}</button>
+          {smtpMessage && <p style={{ color: smtpMessage.includes('guardada') ? '#0f766e' : '#b91c1c', fontSize: 14, margin: 0 }}>{smtpMessage}</p>}
+        </div>
+      </div>}
     </main>
   );
 }

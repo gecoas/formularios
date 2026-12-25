@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { randomBytes } from 'crypto';
+import nodemailer from 'nodemailer';
 import { query } from '../../../lib/server/db';
 import { SCHOOLS } from '../../../lib/schools';
 import { AdminProfile, CoasForm, CoasResponse, DEFAULT_CURSOS } from '../../../lib/types';
@@ -8,6 +9,7 @@ import { AdminProfile, CoasForm, CoasResponse, DEFAULT_CURSOS } from '../../../l
 export const runtime = 'nodejs';
 
 type Session = { email: string; profile: AdminProfile | null };
+type SmtpSettings = { host: string; port: number; secure: boolean; user: string; password: string; from: string };
 
 async function session(req: NextRequest): Promise<Session | null> {
   const token = req.cookies.get('coas_session')?.value;
@@ -34,6 +36,10 @@ function response(data: unknown, status = 200) { return NextResponse.json(data, 
 function fail(message: string, status = 400) { return response({ error: message }, status); }
 function isAdmin(s: Session | null) { return !!s?.profile && ['admin', 'superadmin'].includes(s.profile.role); }
 function canUseSchool(s: Session, schoolId: string) { return s.profile?.role === 'superadmin' || s.profile?.schoolId === schoolId; }
+async function validShareToken(token: string, formId: string) {
+  const result = await query('SELECT 1 FROM share_links WHERE token = $1 AND form_id = $2 AND expires_at > $3 AND revoked_at IS NULL', [token, formId, Date.now()]);
+  return !!result.rows[0];
+}
 async function canLogin(email: string) {
   const envSuper = (process.env.NEXT_PUBLIC_SUPERADMIN_EMAILS || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean).includes(email);
   if (envSuper) return true;
@@ -104,7 +110,8 @@ export async function POST(req: NextRequest) {
     if (action === 'getForm') {
       const result = await query<{ payload: CoasForm }>('SELECT payload FROM forms WHERE id = $1', [body.id]);
       const form = result.rows[0]?.payload;
-      if (!form || (form.status !== 'open' && !(await session(req)))) return response(null);
+      const tokenAccess = body.shareToken && await validShareToken(String(body.shareToken), String(body.id));
+      if (!form || (form.status !== 'open' && !(await session(req)) && !tokenAccess)) return response(null);
       return response(form);
     }
 
@@ -120,6 +127,38 @@ export async function POST(req: NextRequest) {
         throw e;
       }
       return response({ ok: true });
+    }
+    if (action === 'getSmtpSettings') {
+      if (s?.profile?.role !== 'superadmin') return fail('Sin permiso', 403);
+      const result = await query<{ value: SmtpSettings }>('SELECT value FROM app_settings WHERE key = $1', ['smtp']);
+      const value = result.rows[0]?.value;
+      return response(value || { host: '', port: 587, secure: false, user: '', password: '', from: '' });
+    }
+    if (action === 'saveSmtpSettings') {
+      if (s?.profile?.role !== 'superadmin') return fail('Sin permiso', 403);
+      const settings = body.settings as SmtpSettings;
+      if (!settings?.host || !settings?.user || !settings?.password || !settings?.from) return fail('Completa la configuración SMTP');
+      const value = { host: String(settings.host).trim(), port: Number(settings.port) || 587, secure: Boolean(settings.secure), user: String(settings.user).trim(), password: String(settings.password), from: String(settings.from).trim() };
+      await query('INSERT INTO app_settings (key, value, updated_at) VALUES ($1, $2, $3) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = EXCLUDED.updated_at', ['smtp', JSON.stringify(value), Date.now()]);
+      return response({ ok: true });
+    }
+    if (action === 'createShareLink') {
+      if (!s || !isAdmin(s)) return fail('Sin permiso', 403);
+      const formResult = await query<{ payload: CoasForm }>('SELECT payload FROM forms WHERE id = $1', [body.formId]);
+      const email = String(body.email || '').trim().toLowerCase();
+      if (!formResult.rows[0] || !canUseSchool(s, formResult.rows[0].payload.schoolId)) return fail('Sin permiso', 403);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('Correo no válido');
+      const settingResult = await query<{ value: SmtpSettings }>('SELECT value FROM app_settings WHERE key = $1', ['smtp']);
+      const smtp = settingResult.rows[0]?.value;
+      if (!smtp?.host || !smtp.user || !smtp.password || !smtp.from) return fail('Configura primero el correo SMTP en Configuración', 503);
+      const token = randomBytes(32).toString('hex');
+      const days = Math.max(1, Number(process.env.SHARE_LINK_DAYS || 30));
+      await query('INSERT INTO share_links (token, form_id, email, expires_at, created_at, created_by) VALUES ($1, $2, $3, $4, $5, $6)', [token, body.formId, email, Date.now() + days * 24 * 60 * 60 * 1000, Date.now(), s.email]);
+      const base = process.env.NEXT_PUBLIC_SITE_URL || req.nextUrl.origin;
+      const url = `${base}/admin/${body.formId}?share=${token}`;
+      const transporter = nodemailer.createTransport({ host: smtp.host, port: smtp.port, secure: smtp.secure, auth: { user: smtp.user, pass: smtp.password } });
+      await transporter.sendMail({ from: smtp.from, to: email, subject: `Resultados: ${formResult.rows[0].payload.title}`, text: `Puedes consultar las respuestas del formulario aquí:\n\n${url}\n\nEste enlace no requiere crear una cuenta y caduca en ${days} días.`, html: `<p>Puedes consultar las respuestas del formulario <strong>${formResult.rows[0].payload.title}</strong> aquí:</p><p><a href="${url}">${url}</a></p><p>Este enlace no requiere crear una cuenta y caduca en ${days} días.</p>` });
+      return response({ url });
     }
     if (!s) return fail('No autenticado', 401);
 
@@ -160,6 +199,10 @@ export async function POST(req: NextRequest) {
       return response({ ok: true });
     }
     if (action === 'listResponses') {
+      if (body.shareToken && await validShareToken(String(body.shareToken), String(body.formId))) {
+        const sharedResult = await query<{ payload: CoasResponse }>('SELECT payload FROM responses WHERE form_id = $1 ORDER BY created_at DESC', [body.formId]);
+        return response(sharedResult.rows.map((r) => r.payload));
+      }
       const form = await query<{ payload: CoasForm }>('SELECT payload FROM forms WHERE id = $1', [body.formId]);
       if (!form.rows[0]) return response([]);
       if (!isAdmin(s) || !canUseSchool(s, form.rows[0].payload.schoolId)) return fail('Sin permiso', 403);

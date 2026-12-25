@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { CoasForm, CoasResponse, formKind, CURSOS } from '../../../lib/types';
-import { getForm, listResponses, deleteResponse, saveForm } from '../../../lib/store';
+import { getForm, listResponses, deleteResponse, createShareLink } from '../../../lib/store';
 import { useAuth } from '../../../lib/auth';
 import { getSchool } from '../../../lib/schools';
 import AdminGate from '../../../components/AdminGate';
@@ -15,15 +15,15 @@ function csvEscape(v: any): string {
 }
 
 export default function AdminDetailPage() {
+  const shareToken = useSearchParams().get('share');
   return (
-    <AdminGate>
-      <AdminDetail />
-    </AdminGate>
+    shareToken ? <AdminDetail /> : <AdminGate><AdminDetail /></AdminGate>
   );
 }
 
 function AdminDetail() {
   const params = useParams();
+  const shareToken = useSearchParams().get('share') || '';
   const id = String(params?.id || '');
   const { status, profile } = useAuth();
   const [form, setForm] = useState<CoasForm | null>(null);
@@ -42,16 +42,16 @@ function AdminDetail() {
       setLoading(true);
       setLoadError('');
       try {
-        const f = await getForm(id);
+        const f = await getForm(id, shareToken);
         setForm(f);
-        if (f) setResponses(await listResponses(id));
+        if (f) setResponses(await listResponses(id, shareToken));
       } catch (e: any) {
         console.error(e);
         setLoadError('No se pudieron cargar las respuestas: ' + (e?.message || 'error de conexión') + '. Puede que no tengas acceso a los resultados de este formulario.');
       }
       setLoading(false);
     })();
-  }, [id, status]);
+  }, [id, status, shareToken]);
 
   const filtered = useMemo(() => {
     return responses.filter((r) => {
@@ -91,7 +91,7 @@ function AdminDetail() {
   const isFamilias = formKind(form) === 'familias';
   // Puede gestionar: administrador general o administrador de este colegio.
   const canManage = status === 'superadmin' || (status === 'admin' && profile?.schoolId === form.schoolId);
-  const isSharedViewer = !canManage && Boolean(profile?.email && (form.sharedWith || []).includes(profile.email));
+  const isSharedViewer = Boolean(shareToken) || (!canManage && Boolean(profile?.email && (form.sharedWith || []).includes(profile.email)));
 
   function exportCSV() {
     if (!form) return;
@@ -141,33 +141,17 @@ function AdminDetail() {
       setShareMsg('Escribe un correo válido.');
       return;
     }
-    const current = form.sharedWith || [];
-    if (current.includes(mail)) {
-      setShareMsg('Ese correo ya tiene acceso a los resultados.');
-      return;
-    }
     setSharing(true);
     setShareMsg('');
     try {
-      const next = { ...form, sharedWith: [...current, mail] };
-      await saveForm(next);
-      setForm(next);
+      await createShareLink(form.id, mail);
       setShareEmail('');
-      setShareMsg(`Resultados compartidos con ${mail}. Cuando entre con ese correo (creando su contraseña o restableciéndola) los verá en «Resultados compartidos conmigo», en solo lectura.`);
+      setShareMsg(`Enlace enviado a ${mail}. No necesita crear una cuenta.`);
     } catch (err: any) {
       setShareMsg('No se pudo compartir: ' + (err?.message || 'error de conexión'));
     } finally {
       setSharing(false);
     }
-  }
-
-  async function removeShare(mail: string) {
-    if (!form) return;
-    if (!confirm(`¿Quitar a ${mail} el acceso a los resultados de este formulario?`)) return;
-    const next = { ...form, sharedWith: (form.sharedWith || []).filter((m) => m !== mail) };
-    await saveForm(next);
-    setForm(next);
-    setShareMsg(`Acceso retirado a ${mail}.`);
   }
 
   return (
@@ -270,25 +254,11 @@ function AdminDetail() {
 
       {canManage && (
         <section className="card" style={{ padding: 20, marginTop: 22 }}>
-          <h2 style={{ margin: '0 0 6px', fontSize: 18 }}>🔗 Compartir resultados</h2>
+          <h2 style={{ margin: '0 0 6px', fontSize: 18 }}>✉ Compartir formulario</h2>
           <p style={{ color: '#64748b', fontSize: 14, margin: '0 0 14px' }}>
-            Como en Google Forms: añade el correo de quien quieras que vea los resultados de este formulario en
-            <strong> solo lectura</strong> (ver respuestas y exportar CSV, sin editar el formulario ni borrar
-            respuestas). Al entrar con ese correo —creando su contraseña o restableciéndola— verá este formulario
-            en «Resultados compartidos conmigo». No tendrá acceso al resto del panel de {school?.name || 'tu colegio'}.
+            Envía un enlace privado para ver las respuestas en <strong>solo lectura</strong>. El destinatario no
+            necesita crear una cuenta; el enlace caduca automáticamente.
           </p>
-          {(form.sharedWith || []).length > 0 ? (
-            <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 14px', display: 'grid', gap: 8 }}>
-              {(form.sharedWith || []).map((mail) => (
-                <li key={mail} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, background: '#f8fafc', borderRadius: 10, padding: '9px 12px' }}>
-                  <span style={{ fontSize: 14 }}>{mail} <span style={{ color: '#94a3b8' }}>· solo lectura</span></span>
-                  <button className="btn btn-danger btn-xs" onClick={() => removeShare(mail)}>Quitar acceso</button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p style={{ fontSize: 14, color: '#94a3b8', margin: '0 0 14px' }}>Todavía no has compartido los resultados con nadie.</p>
-          )}
           <form onSubmit={addShare} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <input
               className="field"
@@ -300,7 +270,7 @@ function AdminDetail() {
               required
             />
             <button className="btn" type="submit" disabled={sharing} style={{ background: accent, color: '#fff' }}>
-              {sharing ? 'Compartiendo…' : 'Compartir resultados'}
+              {sharing ? 'Enviando…' : 'Enviar enlace'}
             </button>
           </form>
           {shareMsg && <p style={{ fontSize: 13, color: '#475569', margin: '10px 0 0' }}>{shareMsg}</p>}

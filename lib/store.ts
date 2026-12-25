@@ -23,7 +23,7 @@ export async function listForms(schoolId?: string): Promise<CoasForm[]> {
 
 export function listOpenForms(): Promise<CoasForm[]> { return api<CoasForm[]>('listOpenForms'); }
 
-export function getForm(id: string): Promise<CoasForm | null> { return api<CoasForm | null>('getForm', { id }); }
+export function getForm(id: string, shareToken?: string): Promise<CoasForm | null> { return api<CoasForm | null>('getForm', { id, shareToken }); }
 
 export function saveForm(form: CoasForm): Promise<void> {
   return api('saveForm', { form }).then(() => undefined);
@@ -33,8 +33,8 @@ export function deleteForm(id: string): Promise<void> {
   return api('deleteForm', { id }).then(() => undefined);
 }
 
-export function listResponses(formId: string): Promise<CoasResponse[]> {
-  return api<CoasResponse[]>('listResponses', { formId });
+export function listResponses(formId: string, shareToken?: string): Promise<CoasResponse[]> {
+  return api<CoasResponse[]>('listResponses', { formId, shareToken });
 }
 
 export class DuplicateResponseError extends Error {
@@ -90,6 +90,13 @@ export function getCourses(schoolId: string): Promise<string[]> {
 
 export function saveCourses(schoolId: string, courses: string[]): Promise<void> {
   return api('saveCourses', { schoolId, courses }).then(() => undefined);
+}
+
+export type SmtpSettings = { host: string; port: number; secure: boolean; user: string; password: string; from: string };
+export function getSmtpSettings(): Promise<SmtpSettings> { return api<SmtpSettings>('getSmtpSettings'); }
+export function saveSmtpSettings(settings: SmtpSettings): Promise<void> { return api('saveSmtpSettings', { settings }).then(() => undefined); }
+export function createShareLink(formId: string, email: string): Promise<{ url: string }> {
+  return api<{ url: string }>('createShareLink', { formId, email });
 }
 
 export function isLocalDemo(): boolean { return false; }
