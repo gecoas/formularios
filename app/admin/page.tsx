@@ -690,7 +690,7 @@ function AdminHome() {
                             <td className="admin-date-cell">{new Date(f.createdAt).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })}</td>
                             <td>{c.total}</td>
                             <td className="admin-actions-cell">
-                              <a href={`/admin/${f.id}`} className="btn btn-xs admin-icon-btn" title="Ver respuestas" aria-label="Ver respuestas" style={{ background: school?.accent || '#932040', color: '#fff' }}>▤</a>
+                              <a href={`/admin/${f.id}`} className="btn btn-xs admin-icon-btn" title="Ver respuestas" aria-label="Ver respuestas">▤</a>
                               <a href={`/f/${f.id}`} target="_blank" rel="noreferrer" className="btn btn-ghost btn-xs admin-icon-btn" title="Abrir vista de familias" aria-label="Abrir vista de familias">↗</a>
                               <button className="btn btn-ghost btn-xs admin-icon-btn" onClick={() => copyLink(f.id, f.schoolId)} title="Copiar enlace" aria-label="Copiar enlace">{copied === f.id ? '✓' : '🔗'}</button>
                               <button className="btn btn-ghost btn-xs admin-icon-btn" onClick={() => handleDuplicate(f)} title="Duplicar formulario" aria-label="Duplicar formulario">⧉</button>

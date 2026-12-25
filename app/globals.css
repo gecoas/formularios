@@ -52,6 +52,8 @@ input, textarea, select { font: inherit; }
 .admin-actions-cell { position: sticky; right: 0; text-align: right; vertical-align: middle; white-space: nowrap; background: #fff; box-shadow: -8px 0 12px rgba(28,25,23,.06); }
 .admin-table tbody tr:hover .admin-actions-cell { background: #fffcfa; }
 .admin-icon-btn { width: 30px; height: 30px; padding: 0; display: inline-grid; place-items: center; margin-left: 4px; font-size: 14px; vertical-align: middle; }
+.admin-actions-cell .admin-icon-btn { border: 1px solid #e7e5e4; border-radius: 6px; background: #f1e4e9; color: #932040; }
+.admin-actions-cell .admin-icon-btn:hover { background: #ead2db; color: #7a0030; }
 .help-card { padding: 20px; }
 .help-card h2 { margin: 0 0 10px; font-size: 19px; }
 .help-card p { color: #57534e; line-height: 1.55; margin: 8px 0 0; }
