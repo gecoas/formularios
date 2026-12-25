@@ -161,6 +161,10 @@ export async function POST(req: NextRequest) {
       await transporter.sendMail({ from: smtp.from, to: email, subject: `Resultados: ${formResult.rows[0].payload.title}`, text: `Puedes consultar las respuestas del formulario aquí:\n\n${url}\n\nEste enlace no requiere crear una cuenta y caduca en ${days} días.`, html: `<p>Puedes consultar las respuestas del formulario <strong>${formResult.rows[0].payload.title}</strong> aquí:</p><p><a href="${url}">${url}</a></p><p>Este enlace no requiere crear una cuenta y caduca en ${days} días.</p>` });
       return response({ url });
     }
+    if (action === 'listResponses' && body.shareToken && await validShareToken(String(body.shareToken), String(body.formId))) {
+      const sharedResult = await query<{ payload: CoasResponse }>('SELECT payload FROM responses WHERE form_id = $1 ORDER BY created_at DESC', [body.formId]);
+      return response(sharedResult.rows.map((r) => r.payload));
+    }
     if (!s) return fail('No autenticado', 401);
 
     if (action === 'saveCourses') {
@@ -200,10 +204,6 @@ export async function POST(req: NextRequest) {
       return response({ ok: true });
     }
     if (action === 'listResponses') {
-      if (body.shareToken && await validShareToken(String(body.shareToken), String(body.formId))) {
-        const sharedResult = await query<{ payload: CoasResponse }>('SELECT payload FROM responses WHERE form_id = $1 ORDER BY created_at DESC', [body.formId]);
-        return response(sharedResult.rows.map((r) => r.payload));
-      }
       const form = await query<{ payload: CoasForm }>('SELECT payload FROM forms WHERE id = $1', [body.formId]);
       if (!form.rows[0]) return response([]);
       if (!isAdmin(s) || !canUseSchool(s, form.rows[0].payload.schoolId)) return fail('Sin permiso', 403);
