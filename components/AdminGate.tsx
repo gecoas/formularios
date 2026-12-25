@@ -123,8 +123,8 @@ export default function AdminGate({ children }: { children: React.ReactNode }) {
               </div>
               {mode === 'up' && (
                 <p style={{ fontSize: 13, color: '#78716c', margin: 0 }}>
-                  Usa el mismo correo con el que te han dado de alta como administrador o te han compartido
-                  resultados. Al crear la cuenta entrarás directamente.
+                  Usa el mismo correo con el que te han dado de alta como administrador. Al crear la cuenta
+                  entrarás directamente.
                 </p>
               )}
               {error && <div style={{ color: '#b91c1c', fontSize: 14 }}>{error}</div>}
