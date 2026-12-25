@@ -87,7 +87,6 @@ function AdminDetail() {
   }
 
   const school = getSchool(form.schoolId);
-  const formImage = form.headerImage || school?.logo || '';
   const accent = school?.accent || '#932040';
   const isFamilias = formKind(form) === 'familias';
   // Puede gestionar: administrador general o administrador de este colegio.
@@ -179,7 +178,6 @@ function AdminDetail() {
           ⚠️ {loadError}
         </div>
       )}
-      {formImage && <img src={formImage} alt="" style={{ width: '100%', height: 'auto', maxHeight: 360, objectFit: 'contain', borderRadius: 16, marginTop: 14 }} />}
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 16, flexWrap: 'wrap' }}>
         <SchoolLogo school={school} height={42} />
         <div>
