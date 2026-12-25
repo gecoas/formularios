@@ -122,6 +122,7 @@ function AdminHome() {
       status: 'open',
       createdAt: Date.now(),
       includeObservation: true,
+      includeAuthorization: false,
       planDate: '',
       planPlace: '',
       createdBy: profile?.email,
@@ -255,6 +256,7 @@ function AdminHome() {
     e.preventDefault();
     if (!editing) return;
     if (!editing.title.trim()) { alert('Pon un título al formulario.'); return; }
+    if (editing.includeAuthorization !== false && !editing.authText?.trim()) { alert('Escribe el texto de la autorización o desactiva el campo.'); return; }
     setSaving(true);
     try {
       await saveForm({ ...editing, title: editing.title.trim() });
@@ -383,10 +385,18 @@ function AdminHome() {
                 )}
               </div>
             )}
-            <div>
-              <label className="label">Autorización (opcional)</label>
-              <textarea className="field" rows={3} value={editing.authText || ''} onChange={(e) => setEditing({ ...editing, authText: e.target.value })} placeholder="Ej. Autorizo a mi hijo a participar en la excursión de fin de curso y a ser trasladado en autobús." />
-              {editing.authText?.trim() && (
+            <div style={{ display: 'grid', gap: 10, border: '1px solid #e2e8f0', borderRadius: 12, padding: '11px 12px' }}>
+              <label style={{ display: 'flex', gap: 10, alignItems: 'center', cursor: 'pointer' }}>
+                <input type="checkbox" checked={editing.includeAuthorization !== false} onChange={(e) => setEditing({ ...editing, includeAuthorization: e.target.checked })} style={{ width: 19, height: 19 }} />
+                <span><strong>Incluir campo Autorización</strong><br /><span style={{ fontSize: 13, color: '#64748b' }}>La familia deberá aceptar el texto para enviar el formulario.</span></span>
+              </label>
+              {editing.includeAuthorization !== false && (
+                <div>
+                  <label className="label">Texto de Autorización</label>
+                  <textarea className="field" rows={3} value={editing.authText || ''} onChange={(e) => setEditing({ ...editing, authText: e.target.value, includeAuthorization: true })} placeholder="Ej. Autorizo a mi hijo a participar en la excursión de fin de curso y a ser trasladado en autobús." />
+                </div>
+              )}
+              {editing.includeAuthorization !== false && editing.authText?.trim() && (
                 <div style={{ marginTop: 10 }}>
                   <label className="label">Tipo de autorización</label>
                   <div style={{ display: 'grid', gap: 8 }}>
@@ -401,7 +411,7 @@ function AdminHome() {
                   </div>
                 </div>
               )}
-              <p style={{ fontSize: 13, color: '#64748b' }}>Si lo rellenas, la familia deberá aceptar esta autorización para poder enviar el formulario. Déjalo vacío si la actividad no necesita autorización.</p>
+              <p style={{ fontSize: 13, color: '#64748b', margin: 0 }}>Actívalo solo si la actividad necesita autorización.</p>
             </div>
           </div>
 

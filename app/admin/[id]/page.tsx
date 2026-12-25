@@ -101,14 +101,14 @@ function AdminDetail() {
     const isFullAuth = form.authText && (form.authType || 'simple') === 'full';
     const header = ['Colegio', 'Fecha', ...(isFam
       ? ['Familia', ...(form.authText ? ['Autorizado'] : []), ...(isFullAuth ? ['Autoriza (nombre)', 'Autoriza (DNI)'] : []), ...qHeaders]
-       : ['Nombre', 'Apellidos', 'Curso', ...(form.authText ? ['Autorizado'] : []), ...(isFullAuth ? ['Autoriza (nombre)', 'Autoriza (DNI)'] : []), ...(form.includeObservation !== false ? ['Observaciones'] : []), ...qHeaders])];
+       : ['Nombre', 'Apellidos', 'Curso', ...(form.includeAuthorization !== false && form.authText ? ['Autorizado'] : []), ...(isFullAuth ? ['Autoriza (nombre)', 'Autoriza (DNI)'] : []), ...(form.includeObservation !== false ? ['Observaciones'] : []), ...qHeaders])];
     const rows = filtered.map((r) => [
       school?.name || form.schoolId,
       new Date(r.createdAt).toLocaleString('es-ES'),
       ...(isFam
         ? [r.familyName || '']
          : [r.childName || '', r.childSurname || '', r.curso || '']),
-      ...(form.authText ? [r.authorized ? 'Sí' : 'No'] : []),
+       ...(form.includeAuthorization !== false && form.authText ? [r.authorized ? 'Sí' : 'No'] : []),
       ...(isFullAuth ? [r.authByName || '', r.authByDni || ''] : []),
        ...(!isFam && form.includeObservation !== false ? [r.observation || ''] : []),
       ...form.questions.map((q) => {
@@ -237,7 +237,7 @@ function AdminDetail() {
                     <th style={{ padding: 12 }}>Curso</th>
                   </>
                 )}
-                {form.authText && <th style={{ padding: 12 }}>Autorizado</th>}
+                 {form.includeAuthorization !== false && form.authText && <th style={{ padding: 12 }}>Autorizado</th>}
                  {!isFamilias && form.includeObservation !== false && <th style={{ padding: 12 }}>Observaciones</th>}
                 {form.questions.map((q) => <th key={q.id} style={{ padding: 12 }}>{q.label}</th>)}
                 <th style={{ padding: 12 }}>Fecha</th>
@@ -255,7 +255,7 @@ function AdminDetail() {
                       <td style={{ padding: 12, whiteSpace: 'nowrap' }}>{r.curso || '—'}</td>
                     </>
                   )}
-                  {form.authText && <td style={{ padding: 12 }}>{r.authorized ? '✅ Sí' : '❌ No'}{(form.authType || 'simple') === 'full' && r.authByName && <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>{r.authByName}{r.authByDni ? ` · DNI ${r.authByDni}` : ''}</div>}</td>}
+                   {form.includeAuthorization !== false && form.authText && <td style={{ padding: 12 }}>{r.authorized ? '✅ Sí' : '❌ No'}{(form.authType || 'simple') === 'full' && r.authByName && <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>{r.authByName}{r.authByDni ? ` · DNI ${r.authByDni}` : ''}</div>}</td>}
                    {!isFamilias && form.includeObservation !== false && <td style={{ padding: 12, maxWidth: 220 }}>{r.observation || '—'}</td>}
                   {form.questions.map((q) => {
                     const v = r.answers[q.id];

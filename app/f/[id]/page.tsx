@@ -108,7 +108,7 @@ export default function PublicForm() {
     else list.push('childName', 'childSurname', 'curso');
     for (const q of form.questions) list.push(`q:${q.id}`);
     if (!isFamilias && form.includeObservation !== false) list.push('observation');
-    if (form.authText) list.push('auth');
+    if (form.includeAuthorization !== false && form.authText?.trim()) list.push('auth');
     return list;
   }, [form, isFamilias]);
 
