@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { randomBytes } from 'crypto';
 import nodemailer from 'nodemailer';
 import { query } from '../../../lib/server/db';
-import { SCHOOLS } from '../../../lib/schools';
+import { SCHOOLS, schoolPublicHostname } from '../../../lib/schools';
 import { AdminProfile, CoasForm, CoasResponse, DEFAULT_CURSOS } from '../../../lib/types';
 
 export const runtime = 'nodejs';
@@ -154,7 +154,8 @@ export async function POST(req: NextRequest) {
       const token = randomBytes(32).toString('hex');
       const days = Math.max(1, Number(process.env.SHARE_LINK_DAYS || 30));
       await query('INSERT INTO share_links (token, form_id, email, expires_at, created_at, created_by) VALUES ($1, $2, $3, $4, $5, $6)', [token, body.formId, email, Date.now() + days * 24 * 60 * 60 * 1000, Date.now(), s.email]);
-      const base = process.env.NEXT_PUBLIC_SITE_URL || req.nextUrl.origin;
+      const schoolHost = schoolPublicHostname(formResult.rows[0].payload.schoolId);
+      const base = schoolHost ? `https://${schoolHost}` : (process.env.NEXT_PUBLIC_SITE_URL || req.nextUrl.origin);
       const url = `${base}/admin/${body.formId}?share=${token}`;
       const transporter = nodemailer.createTransport({ host: smtp.host, port: smtp.port, secure: smtp.secure, auth: { user: smtp.user, pass: smtp.password } });
       await transporter.sendMail({ from: smtp.from, to: email, subject: `Resultados: ${formResult.rows[0].payload.title}`, text: `Puedes consultar las respuestas del formulario aquí:\n\n${url}\n\nEste enlace no requiere crear una cuenta y caduca en ${days} días.`, html: `<p>Puedes consultar las respuestas del formulario <strong>${formResult.rows[0].payload.title}</strong> aquí:</p><p><a href="${url}">${url}</a></p><p>Este enlace no requiere crear una cuenta y caduca en ${days} días.</p>` });
