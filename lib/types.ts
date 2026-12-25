@@ -26,6 +26,7 @@ export interface CoasForm {
   createdAt: number;
   // Campo libre opcional para comentarios de la familia.
   includeObservation?: boolean;
+  observationPlaceholder?: string;
   // fecha de la actividad (opcional, texto libre)
   planDate?: string;
   planPlace?: string;

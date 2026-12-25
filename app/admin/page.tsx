@@ -297,6 +297,7 @@ function AdminHome() {
 
   if (editing) {
     const editSchool = getSchool(editing.schoolId);
+    const editImage = editing.headerImage || editSchool?.logo || '';
     const editAccent = editSchool?.accent || '#932040';
     return (
       <main style={{ maxWidth: 820, margin: '0 auto', padding: 20 }}>
@@ -356,7 +357,7 @@ function AdminHome() {
             </div>
             <div>
               <label className="label">Imagen de cabecera</label>
-               {editing.headerImage && <img src={editing.headerImage} alt="" style={{ width: '100%', height: 'auto', maxHeight: 360, objectFit: 'contain', borderRadius: 12, marginBottom: 10 }} />}
+                {editImage && <img src={editImage} alt="" style={{ width: '100%', height: 'auto', maxHeight: 360, objectFit: 'contain', borderRadius: 12, marginBottom: 10 }} />}
               <input type="file" accept="image/*" onChange={(e) => handleImageFile(e.target.files?.[0])} />
               <div style={{ fontSize: 13, color: '#64748b', marginTop: 6 }}>O pega una URL de imagen:</div>
               <input className="field" style={{ marginTop: 6 }} value={editing.headerImage.startsWith('data:') ? '' : editing.headerImage} onChange={(e) => setEditing({ ...editing, headerImage: e.target.value })} placeholder="https://…" />
@@ -368,10 +369,19 @@ function AdminHome() {
               <p style={{ fontSize: 13, color: '#64748b' }}>Aquí va lo que verán las familias en la pantalla de bienvenida: día, hora, lugar, qué llevar, precio, etc. Puedes poner negrita, colores, listas y enlaces.</p>
             </div>
             {(editing.kind || 'hijos') === 'hijos' && (
-              <label style={{ display: 'flex', gap: 10, alignItems: 'center', border: '1px solid #e2e8f0', borderRadius: 12, padding: '11px 12px', cursor: 'pointer' }}>
-                <input type="checkbox" checked={editing.includeObservation !== false} onChange={(e) => setEditing({ ...editing, includeObservation: e.target.checked })} style={{ width: 19, height: 19 }} />
-                <span><strong>Incluir campo Observaciones</strong><br /><span style={{ fontSize: 13, color: '#64748b' }}>Permite que la familia añada un comentario libre.</span></span>
-              </label>
+              <div style={{ display: 'grid', gap: 10, border: '1px solid #e2e8f0', borderRadius: 12, padding: '11px 12px' }}>
+                <label style={{ display: 'flex', gap: 10, alignItems: 'center', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={editing.includeObservation !== false} onChange={(e) => setEditing({ ...editing, includeObservation: e.target.checked })} style={{ width: 19, height: 19 }} />
+                  <span><strong>Incluir campo Observaciones</strong><br /><span style={{ fontSize: 13, color: '#64748b' }}>Permite que la familia añada un comentario libre.</span></span>
+                </label>
+                {editing.includeObservation !== false && (
+                  <div>
+                    <label className="label">Texto de ayuda de Observaciones</label>
+                    <input className="field" value={editing.observationPlaceholder || ''} onChange={(e) => setEditing({ ...editing, observationPlaceholder: e.target.value })} placeholder="Alergias, algo que debamos saber, hora de recogida… (opcional)" />
+                    <p style={{ fontSize: 13, color: '#64748b', margin: '6px 0 0' }}>Aparecerá en gris dentro del campo cuando esté vacío.</p>
+                  </div>
+                )}
+              </div>
             )}
             <div>
               <label className="label">Autorización (opcional)</label>
@@ -452,7 +462,7 @@ function AdminHome() {
     const school = getSchool(f.schoolId);
     return (
       <article key={f.id} className="card" style={{ overflow: 'hidden' }}>
-        {f.headerImage && <img src={f.headerImage} alt="" style={{ width: '100%', height: 'auto', maxHeight: 220, objectFit: 'contain', display: 'block' }} />}
+         <img src={f.headerImage || school?.logo || ''} alt="" style={{ width: '100%', height: 'auto', maxHeight: 220, objectFit: 'contain', display: 'block' }} />
         <div style={{ padding: '14px 18px 12px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
             <h2 style={{ margin: 0, fontSize: 18 }}>{f.title}</h2>
@@ -624,7 +634,7 @@ function AdminHome() {
                         return (
                           <tr key={f.id}>
                             <td className="admin-title-cell">
-                              {f.headerImage ? <img src={f.headerImage} alt="" className="admin-form-thumb" /> : <span className="admin-form-thumb admin-form-thumb-empty">📋</span>}
+                              <img src={f.headerImage || school?.logo || ''} alt="" className="admin-form-thumb" />
                               <button type="button" className="admin-title-link" onClick={() => setEditing(f)}>{f.title}</button>
                             </td>
                             {isSuper && <td>{school?.name || f.schoolId}</td>}

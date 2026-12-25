@@ -94,6 +94,7 @@ export default function PublicForm() {
   }, [id]);
 
   const school = getSchool(form?.schoolId);
+  const formImage = form?.headerImage || school?.logo || '';
   const accent = school?.accent || '#932040';
   const accentSoft = school?.accentSoft || '#f9e9ee';
   const isFamilias = form ? formKind(form) === 'familias' : false;
@@ -306,8 +307,8 @@ export default function PublicForm() {
     if (stepKey === 'welcome') {
       return (
         <div>
-          {form.headerImage && (
-            <img src={form.headerImage} alt="" style={{ width: '100%', height: 'auto', maxHeight: 360, objectFit: 'contain', borderRadius: 16, marginBottom: 20 }} />
+          {formImage && (
+            <img src={formImage} alt="" style={{ width: '100%', height: 'auto', maxHeight: 360, objectFit: 'contain', borderRadius: 16, marginBottom: 20 }} />
           )}
           <h1 style={{ fontSize: 32, lineHeight: 1.2, margin: '0 0 10px' }}>{form.title}</h1>
           {(form.planDate || form.planPlace) && (
@@ -397,7 +398,7 @@ export default function PublicForm() {
             rows={4}
             value={observation}
             onChange={(e) => setObservation(e.target.value)}
-            placeholder="Alergias, algo que debamos saber, hora de recogida… (opcional)"
+            placeholder={form.observationPlaceholder || 'Alergias, algo que debamos saber, hora de recogida… (opcional)'}
           />
         </div>
       );
@@ -564,7 +565,7 @@ export default function PublicForm() {
       <>
         <Header school={school} progress={null} />
         <main style={{ maxWidth: 720, margin: '40px auto', padding: 20 }}>
-           {form.headerImage && <img src={form.headerImage} alt="" style={{ width: '100%', height: 'auto', maxHeight: 360, objectFit: 'contain', borderRadius: 16 }} />}
+           {formImage && <img src={formImage} alt="" style={{ width: '100%', height: 'auto', maxHeight: 360, objectFit: 'contain', borderRadius: 16 }} />}
           <div className="card" style={{ padding: 28, textAlign: 'center', marginTop: 14 }}>
             <h1>{form.title}</h1>
             <p style={{ color: '#57534e' }}>Este formulario ya está cerrado y no admite más respuestas.</p>
